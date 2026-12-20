@@ -11,9 +11,20 @@ export const TILE = {
   wallFace: 4,
   wallTop: 5,
   void: 6,
+  /** wallTop with a light rim on the sides that touch floor: frame = wallTopEdges + mask. */
+  wallTopEdges: 7,
 } as const;
 export const FLOOR_VARIANTS = 4;
-export const SOLID_TILE_INDICES = [TILE.wallFace, TILE.wallTop, TILE.void];
+/** Edge mask bits for wall tops: which neighbours are floor. */
+export const EDGE = { north: 1, east: 2, west: 4 } as const;
+const EDGE_MASKS = 8;
+export const SOLID_TILE_INDICES = [
+  TILE.wallFace,
+  TILE.wallTop,
+  TILE.void,
+  ...Array.from({ length: EDGE_MASKS }, (_, m) => TILE.wallTopEdges + m),
+];
+const FRAME_COUNT = TILE.wallTopEdges + EDGE_MASKS;
 
 function floor(p: Painter, variant: number): void {
   const rnd = seeded(101 + variant * 7);
@@ -54,18 +65,32 @@ function wallFace(p: Painter): void {
   p.rect(0, 15, 16, 1, PAL.black);
 }
 
-function wallTop(p: Painter): void {
+function wallTop(p: Painter, edges = 0): void {
   const rnd = seeded(77);
   p.rect(0, 0, 16, 16, PAL.stone0);
   for (let i = 0; i < 10; i++) p.px(Math.floor(rnd() * 16), Math.floor(rnd() * 16), PAL.stone1);
   p.rect(0, 0, 16, 1, PAL.stone1);
+  // Light rim where the wall top meets floor, so side walls stand out.
+  if (edges & EDGE.north) {
+    p.rect(0, 0, 16, 1, PAL.stone4);
+    p.rect(0, 1, 16, 1, PAL.stone2);
+  }
+  if (edges & EDGE.east) {
+    p.rect(15, 0, 1, 16, PAL.stone4);
+    p.rect(14, 0, 1, 16, PAL.stone2);
+  }
+  if (edges & EDGE.west) {
+    p.rect(0, 0, 1, 16, PAL.stone4);
+    p.rect(1, 0, 1, 16, PAL.stone2);
+  }
 }
 
 export function generateTiles(scene: Phaser.Scene): void {
-  const { canvas, ctx } = makeCanvas(16 * 7, 16);
+  const { canvas, ctx } = makeCanvas(16 * FRAME_COUNT, 16);
   for (let v = 0; v < FLOOR_VARIANTS; v++) floor(new Painter(ctx, v * 16, 0), v);
   wallFace(new Painter(ctx, TILE.wallFace * 16, 0));
   wallTop(new Painter(ctx, TILE.wallTop * 16, 0));
   new Painter(ctx, TILE.void * 16, 0).rect(0, 0, 16, 16, PAL.void);
+  for (let m = 0; m < EDGE_MASKS; m++) wallTop(new Painter(ctx, (TILE.wallTopEdges + m) * 16, 0), m);
   addFramedCanvas(scene, 'tiles', canvas, 16, 16);
 }
