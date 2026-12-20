@@ -2,6 +2,8 @@
 
 All my little games, served as a static site on GitHub Pages.
 
+**Play them here: https://evan-chaney.github.io/little-games/**
+
 The root page (`index.html`) lists every game in [`games/games.json`](games/games.json).
 Each game lives in its own folder under `games/` as **prebuilt static files**, so
 games can be written with any tools or language as long as they build to plain
