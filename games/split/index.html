@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Split</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#2b2b2b;--muted:#8a857c;--good:#3d8b5a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 6px;gap:8px}
+.lvl{font-weight:700;font-size:17px}
+.goal{font-size:15px;font-variant-numeric:tabular-nums}
+.goal b{font-size:20px}
+.goal.met b{color:var(--good)}
+button{font:inherit;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer}
+button:active{transform:translateY(1px)}
+.btns{display:flex;gap:6px}
+#boardWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:4px 12px;min-height:0}
+#board{touch-action:none;border-radius:4px;box-shadow:0 0 0 3px var(--ink);background:#fff;display:block}
+#inv{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 14px;padding:12px 12px 18px;min-height:96px}
+.item{position:relative;width:60px;height:60px;background:#fff;border:2px solid var(--ink);border-radius:10px;touch-action:none;cursor:grab}
+.item canvas{width:100%;height:100%;display:block;border-radius:8px}
+.item .n{position:absolute;right:-8px;bottom:-8px;background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:10px;min-width:22px;height:22px;line-height:22px;text-align:center;padding:0 5px}
+.item.empty{opacity:.28;cursor:default}
+#float{position:fixed;left:0;top:0;width:60px;height:60px;pointer-events:none;display:none;opacity:.85;z-index:5}
+#float canvas{width:100%;height:100%}
+.overlay{position:fixed;inset:0;background:rgba(244,241,234,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:24px}
+.overlay.show{display:flex}
+.panel{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:22px;text-align:center;max-width:340px;width:100%}
+.panel h2{margin:0 0 8px;font-size:22px}
+.panel p{margin:0 0 16px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.grid button{padding:10px 0}
+.grid button.done{background:#e3efe6}
+.grid button:disabled{opacity:.3}
+.hint{text-align:center;color:var(--muted);font-size:13px;padding:0 12px;min-height:18px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="lvl" id="lvlName">Level 1</div>
+    <div class="goal" id="goal">Colors <b id="cur">1</b> / <span id="tgt">10</span></div>
+    <div class="btns"><button id="resetBtn">Reset</button><button id="menuBtn">☰</button></div>
+  </header>
+  <div class="hint" id="hint">Drag a piece onto the board</div>
+  <div id="boardWrap"><canvas id="board"></canvas></div>
+  <div id="inv"></div>
+</div>
+<div id="float"></div>
+
+<div class="overlay" id="winOv"><div class="panel">
+  <h2>Level complete</h2><p id="winTxt"></p>
+  <button id="nextBtn">Next level</button>
+</div></div>
+<div class="overlay" id="failOv"><div class="panel">
+  <h2>Out of pieces</h2><p id="failTxt"></p>
+  <button id="retryBtn">Try again</button>
+</div></div>
+<div class="overlay" id="menuOv"><div class="panel">
+  <h2>Levels</h2><p>Make at least the target number of colored areas.</p>
+  <div class="grid" id="lvlGrid"></div>
+  <button id="closeMenu">Close</button>
+</div></div>
+
+<script>
+(() => {
+// ---------- Board geometry (logical units) ----------
+const BW = 360, BH = 480;
+const RASTER_LINE = 2.5;     // wall thickness used for counting
+const DRAW_LINE = 3.2;       // displayed stroke width
+const MIN_AREA = 30;         // regions smaller than this (px²) don't count
+
+// ---------- Piece catalogue ----------
+// Lines: infinite at a fixed angle (deg, screen coords, y down). Shapes: fixed segments around drop point.
+const S = 80; // half-size of square shapes
+const PIECES = {
+  H:   {kind:'line', angle:0},
+  V:   {kind:'line', angle:90},
+  D1:  {kind:'line', angle:-45},   // "/"
+  D2:  {kind:'line', angle:45},    // "\"
+  A30: {kind:'line', angle:-30},   // shallow "/"
+  B30: {kind:'line', angle:30},    // shallow "\"
+  A60: {kind:'line', angle:-60},   // steep "/"
+  U:   {kind:'shape', pts:[[-S,-S],[-S,S],[S,S],[S,-S]]},          // square, open top
+  N:   {kind:'shape', pts:[[-S,S],[-S,-S],[S,-S],[S,S]]},          // square, open bottom
+  TA:  {kind:'shape', pts:[[-90,75],[0,-80],[90,75]]},             // triangle, open bottom
+  TV:  {kind:'shape', pts:[[-90,-75],[0,80],[90,-75]]},            // triangle, open top
+};
+
+// ---------- Levels ----------
+const LEVELS = [
+  {target:10, inv:{H:2, V:2, D1:1}},
+  {target:12, inv:{H:1, V:2, D1:1, D2:1}},
+  {target:14, inv:{H:2, V:1, D1:1, D2:1}},
+  {target:15, inv:{H:1, V:1, D1:1, D2:1, A30:1}},
+  {target:16, inv:{H:1, V:1, D1:1, D2:1, U:1}},
+  {target:19, inv:{H:2, V:2, D1:1, D2:1}},
+  {target:21, inv:{H:2, V:1, D2:1, U:1, TA:1}},
+  {target:23, inv:{V:1, D1:1, D2:1, A30:1, U:1, TV:1}},
+  {target:25, inv:{H:1, D2:1, A30:1, U:1, N:1, TA:1}},
+  {target:28, inv:{H:1, V:1, D1:1, A60:1, U:1, TV:1, TA:1}},
+  {target:30, inv:{V:1, D1:1, D2:1, A30:1, B30:1, U:1, TV:1}},
+  {target:38, inv:{H:1, V:1, D1:1, D2:1, A30:1, U:1, N:1, TA:1}},
+];
+
+// ---------- Geometry helpers ----------
+function segmentsOf(p) {
+  const def = PIECES[p.type];
+  if (def.kind === 'line') {
+    const a = def.angle * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), L = 2000;
+    return [[[p.x - dx*L, p.y - dy*L], [p.x + dx*L, p.y + dy*L]]];
+  }
+  const pts = def.pts.map(([x,y]) => [p.x + x, p.y + y]);
+  return [pts];
+}
+function strokePieces(ctx, pieces, width, color) {
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of pieces) for (const poly of segmentsOf(p)) {
+    ctx.beginPath(); ctx.moveTo(poly[0][0], poly[0][1]);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
+    ctx.stroke();
+  }
+}
+
+// ---------- Region counting (raster flood fill) ----------
+const rc = document.createElement('canvas'); rc.width = BW; rc.height = BH;
+const rctx = rc.getContext('2d', {willReadFrequently:true});
+const N_PX = BW * BH;
+const stack = new Int32Array(N_PX);
+
+function analyze(pieces) {
+  rctx.clearRect(0, 0, BW, BH);
+  strokePieces(rctx, pieces, RASTER_LINE, '#000');
+  const data = rctx.getImageData(0, 0, BW, BH).data;
+  const label = new Int32Array(N_PX);           // 0 = unvisited, -1 = wall, -2 = tiny, k>0 = region
+  for (let i = 0; i < N_PX; i++) if (data[i*4+3] > 0) label[i] = -1;
+  const regions = []; // {seed, area}
+  let next = 1;
+  const tmp = [];
+  for (let s = 0; s < N_PX; s++) {
+    if (label[s] !== 0) continue;
+    let sp = 0, area = 0; stack[sp++] = s; label[s] = next; tmp.length = 0;
+    while (sp) {
+      const i = stack[--sp]; area++; tmp.push(i);
+      const x = i % BW;
+      if (x > 0 && label[i-1] === 0) { label[i-1] = next; stack[sp++] = i-1; }
+      if (x < BW-1 && label[i+1] === 0) { label[i+1] = next; stack[sp++] = i+1; }
+      if (i >= BW && label[i-BW] === 0) { label[i-BW] = next; stack[sp++] = i-BW; }
+      if (i < N_PX-BW && label[i+BW] === 0) { label[i+BW] = next; stack[sp++] = i+BW; }
+    }
+    if (area < MIN_AREA) { for (const i of tmp) label[i] = -2; }
+    else { regions.push({id: next, seed: s, area}); next++; }
+  }
+  return {label, regions, count: regions.length};
+}
+
+// ---------- Colors (stable across placements) ----------
+const PALETTE = ['#f4a7a3','#9fd3c7','#ffd889','#a8c5f0','#c9b2e8','#b9e08f','#f7b98b','#8fd0e8','#f2a6cf','#d6d08a',
+  '#a6e3b5','#e8b8a0','#b0b8f0','#f0d0a0','#9ee0dc','#e6a8e0','#c8e6a0','#f5c0c0','#a0d8f0','#e0c8f0'];
+function paletteColor(i){ return i < PALETTE.length ? PALETTE[i] : `hsl(${(i*137.5)%360} 60% 76%)`; }
+function hexToRgb(c){
+  if (c[0] === '#') return [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)];
+  const t = document.createElement('canvas').getContext('2d'); t.fillStyle = c; t.fillRect(0,0,1,1);
+  const d = t.getImageData(0,0,1,1).data; return [d[0],d[1],d[2]];
+}
+const rgbCache = {};
+function rgbOf(ci){ return rgbCache[ci] || (rgbCache[ci] = hexToRgb(paletteColor(ci))); }
+
+// ---------- State ----------
+let levelIdx = 0, pieces = [], inv = {}, result = null, colorOf = new Map(), nextColor = 0, won = false;
+let progress = 0; // highest unlocked index
+try { progress = Math.min(LEVELS.length-1, parseInt(localStorage.getItem('split_progress')||'0',10)||0); } catch(e){}
+function saveProgress(){ try { localStorage.setItem('split_progress', String(progress)); } catch(e){} }
+
+const colorCanvas = document.createElement('canvas'); colorCanvas.width = BW; colorCanvas.height = BH;
+const cctx = colorCanvas.getContext('2d');
+
+function recompute() {
+  const prev = result, prevColor = colorOf;
+  result = analyze(pieces);
+  colorOf = new Map();
+  const used = new Set();
+  // Inherit colors from the region each new region's seed pixel belonged to; biggest regions claim first.
+  const order = [...result.regions].sort((a,b) => b.area - a.area);
+  for (const r of order) {
+    let c;
+    if (prev) {
+      const old = prev.label[r.seed] > 0 ? prev.label[r.seed] : findOldLabel(prev, r);
+      if (old > 0 && prevColor.has(old) && !used.has(prevColor.get(old))) c = prevColor.get(old);
+    }
+    if (c === undefined) { c = nextColor++; }
+    used.add(c); colorOf.set(r.id, c);
+  }
+  paintColors();
+}
+function findOldLabel(prev, r) {
+  // seed pixel may have been a wall before; scan this region for any pixel with an old label
+  const L = result.label;
+  for (let i = r.seed; i < N_PX; i++) if (L[i] === r.id && prev.label[i] > 0) return prev.label[i];
+  return 0;
+}
+function paintColors() {
+  const img = cctx.createImageData(BW, BH), d = img.data, L = result.label;
+  const lut = new Map();
+  for (const [id, c] of colorOf) lut.set(id, rgbOf(c));
+  for (let i = 0; i < N_PX; i++) {
+    const l = L[i]; let rgb;
+    if (l > 0) rgb = lut.get(l); else rgb = [43,43,43];
+    d[i*4] = rgb[0]; d[i*4+1] = rgb[1]; d[i*4+2] = rgb[2]; d[i*4+3] = 255;
+  }
+  cctx.putImageData(img, 0, 0);
+}
+
+// ---------- Rendering ----------
+const board = document.getElementById('board');
+const bctx = board.getContext('2d');
+let scale = 1, dpr = 1;
+let ghost = null; // {type,x,y}
+
+function layout() {
+  const wrap = document.getElementById('boardWrap').getBoundingClientRect();
+  scale = Math.max(0.3, Math.min((wrap.width - 24) / BW, (wrap.height - 12) / BH));
+  dpr = window.devicePixelRatio || 1;
+  board.style.width = (BW*scale) + 'px'; board.style.height = (BH*scale) + 'px';
+  board.width = Math.round(BW*scale*dpr); board.height = Math.round(BH*scale*dpr);
+  draw();
+}
+function draw() {
+  bctx.setTransform(1,0,0,1,0,0);
+  bctx.clearRect(0,0,board.width,board.height);
+  bctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  bctx.imageSmoothingEnabled = false;
+  bctx.drawImage(colorCanvas, 0, 0, BW, BH);
+  bctx.save(); bctx.beginPath(); bctx.rect(0,0,BW,BH); bctx.clip();
+  strokePieces(bctx, pieces, DRAW_LINE, '#2b2b2b');
+  if (ghost) {
+    bctx.setLineDash([8,6]);
+    strokePieces(bctx, [ghost], DRAW_LINE, 'rgba(43,43,43,.55)');
+    bctx.setLineDash([]);
+    bctx.fillStyle = 'rgba(43,43,43,.6)';
+    bctx.beginPath(); bctx.arc(ghost.x, ghost.y, 4, 0, Math.PI*2); bctx.fill();
+  }
+  bctx.restore();
+}
+
+// ---------- Icons ----------
+function drawIcon(cv, type) {
+  const size = 60, r = window.devicePixelRatio || 1;
+  cv.width = size*r; cv.height = size*r;
+  const c = cv.getContext('2d'); c.setTransform(r,0,0,r,0,0);
+  c.clearRect(0,0,size,size);
+  const def = PIECES[type];
+  c.strokeStyle = '#2b2b2b'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (def.kind === 'line') {
+    const a = def.angle*Math.PI/180, dx = Math.cos(a), dy = Math.sin(a);
+    c.save(); c.beginPath(); c.rect(6,6,size-12,size-12); c.clip();
+    c.beginPath(); c.moveTo(30-dx*60, 30-dy*60); c.lineTo(30+dx*60, 30+dy*60); c.stroke();
+    c.restore();
+  } else {
+    const ext = Math.max(...def.pts.flat().map(Math.abs)), k = 20 / ext;
+    c.beginPath();
+    def.pts.forEach(([x,y],i) => i ? c.lineTo(30+x*k, 30+y*k) : c.moveTo(30+x*k, 30+y*k));
+    c.stroke();
+  }
+}
+
+// ---------- Inventory UI ----------
+const invEl = document.getElementById('inv');
+function renderInv() {
+  invEl.innerHTML = '';
+  for (const type of Object.keys(LEVELS[levelIdx].inv)) {
+    const el = document.createElement('div');
+    el.className = 'item' + (inv[type] ? '' : ' empty');
+    const cv = document.createElement('canvas'); drawIcon(cv, type); el.appendChild(cv);
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = '×' + inv[type]; el.appendChild(n);
+    el.addEventListener('pointerdown', e => startDrag(e, type));
+    invEl.appendChild(el);
+  }
+}
+function updateHud() {
+  const L = LEVELS[levelIdx];
+  document.getElementById('lvlName').textContent = 'Level ' + (levelIdx+1);
+  document.getElementById('cur').textContent = result.count;
+  document.getElementById('tgt').textContent = L.target;
+  document.getElementById('goal').classList.toggle('met', result.count >= L.target);
+}
+
+// ---------- Drag & drop ----------
+const floatEl = document.getElementById('float');
+let drag = null;
+function startDrag(e, type) {
+  if (!inv[type] || won) return;
+  e.preventDefault();
+  const lift = e.pointerType === 'touch' ? 70 : 0; // keep the piece visible above the finger
+  drag = {type, lift, id: e.pointerId};
+  floatEl.innerHTML = ''; const cv = document.createElement('canvas'); drawIcon(cv, type); floatEl.appendChild(cv);
+  moveDrag(e);
+}
+function toBoard(cx, cy) {
+  const r = board.getBoundingClientRect();
+  return {x: (cx - r.left) / scale, y: (cy - r.top) / scale};
+}
+function moveDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const cx = e.clientX, cy = e.clientY - drag.lift;
+  const p = toBoard(cx, cy);
+  const inside = p.x >= 0 && p.x <= BW && p.y >= 0 && p.y <= BH;
+  if (inside) { ghost = {type: drag.type, x: p.x, y: p.y}; floatEl.style.display = 'none'; }
+  else { ghost = null; floatEl.style.display = 'block'; floatEl.style.transform = `translate(${cx-30}px,${cy-30}px)`; }
+  draw();
+}
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const g = ghost; drag = null; ghost = null; floatEl.style.display = 'none';
+  if (g) place(g); else draw();
+}
+window.addEventListener('pointermove', moveDrag, {passive:true});
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { drag = null; ghost = null; floatEl.style.display='none'; draw(); } });
+
+function place(g) {
+  pieces.push({type: g.type, x: g.x, y: g.y});
+  inv[g.type]--;
+  recompute(); draw(); renderInv(); updateHud();
+  document.getElementById('hint').textContent = '';
+  const L = LEVELS[levelIdx];
+  const left = Object.values(inv).reduce((a,b) => a+b, 0);
+  if (result.count >= L.target) {
+    won = true;
+    if (levelIdx + 1 > progress && levelIdx + 1 < LEVELS.length) { progress = levelIdx + 1; saveProgress(); }
+    markDone(levelIdx);
+    const last = levelIdx === LEVELS.length - 1;
+    document.getElementById('winTxt').textContent = `${result.count} colors (target ${L.target})` + (left ? ` with ${left} piece${left>1?'s':''} to spare.` : '.') + (last ? ' That was the last level!' : '');
+    document.getElementById('nextBtn').textContent = last ? 'Back to level 1' : 'Next level';
+    setTimeout(() => show('winOv'), 450);
+  } else if (!left) {
+    document.getElementById('failTxt').textContent = `You made ${result.count} of ${L.target} colors.`;
+    setTimeout(() => show('failOv'), 450);
+  }
+}
+
+// ---------- Levels / menu ----------
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem('split_done')||'[]')); } catch(e){}
+function markDone(i){ done.add(i); try { localStorage.setItem('split_done', JSON.stringify([...done])); } catch(e){} }
+
+function loadLevel(i) {
+  levelIdx = i; won = false; pieces = []; inv = {...LEVELS[i].inv};
+  result = null; colorOf = new Map(); nextColor = 0;
+  recompute(); renderInv(); updateHud(); draw();
+  document.getElementById('hint').textContent = i === 0 ? 'Drag a piece onto the board. Placed pieces are permanent.' : '';
+}
+function show(id){ document.getElementById(id).classList.add('show'); }
+function hide(id){ document.getElementById(id).classList.remove('show'); }
+
+document.getElementById('resetBtn').onclick = () => loadLevel(levelIdx);
+document.getElementById('retryBtn').onclick = () => { hide('failOv'); loadLevel(levelIdx); };
+document.getElementById('nextBtn').onclick = () => { hide('winOv'); loadLevel(levelIdx + 1 < LEVELS.length ? levelIdx + 1 : 0); };
+document.getElementById('menuBtn').onclick = () => {
+  const g = document.getElementById('lvlGrid'); g.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button'); b.textContent = i+1;
+    if (done.has(i)) b.className = 'done';
+    b.disabled = i > progress;
+    b.onclick = () => { hide('menuOv'); loadLevel(i); };
+    g.appendChild(b);
+  });
+  show('menuOv');
+};
+document.getElementById('closeMenu').onclick = () => hide('menuOv');
+
+window.addEventListener('resize', layout);
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// Expose for testing: hill-climb search for the best reachable count per level.
+window.__search = (li, restarts = 20, steps = 150, invOverride) => {
+  const types = []; for (const [t,n] of Object.entries(invOverride || LEVELS[li].inv)) for (let k=0;k<n;k++) types.push(t);
+  const rnd = (t) => PIECES[t].kind === 'line'
+    ? {type:t, x: 180 + (Math.random()-0.5)*200, y: 240 + (Math.random()-0.5)*260}
+    : {type:t, x: 50 + Math.random()*260, y: 50 + Math.random()*380};
+  let best = 0, bestSet = null;
+  for (let r = 0; r < restarts; r++) {
+    let cur = types.map(rnd), cs = analyze(cur).count;
+    for (let s = 0; s < steps; s++) {
+      const cand = cur.map(p => ({...p})); const j = Math.floor(Math.random()*cand.length);
+      const sig = Math.random() < 0.3 ? 80 : 15;
+      cand[j].x = Math.min(BW, Math.max(0, cand[j].x + (Math.random()-0.5)*sig*2));
+      cand[j].y = Math.min(BH, Math.max(0, cand[j].y + (Math.random()-0.5)*sig*2));
+      const c = analyze(cand).count;
+      if (c >= cs) { cur = cand; cs = c; }
+    }
+    if (cs > best) { best = cs; bestSet = cur; }
+  }
+  return {best, bestSet};
+};
+window.__place = (list) => { loadLevel(levelIdx); for (const p of list) { inv[p.type]--; pieces.push(p); } recompute(); draw(); renderInv(); updateHud(); };
+
+loadLevel(Math.min(progress, LEVELS.length-1));
+layout();
+})();
+</script>
+</body>
+</html>

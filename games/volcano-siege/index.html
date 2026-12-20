@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Volcano Siege</title>
+<meta name="claude:search" content="A phone-first isometric strategy game where a volcano erupts on a city. In Defend mode you buy walls, channels and Super Concrete to protect the city and its vaults; in Destroy mode you upgrade the volcano to crack the vaults open. Each eruption plays out on its own after you press Erupt, across two five-level campaigns. A tower-defense and city-siege simulation with blocky voxel-style terrain and glowing lava.">
+
+<style>
+:root{--bg:#17130f;--panel:#221c17;--panel2:#2c241d;--line:#3d3229;--ink:#f3e9dc;--quiet:#b5a593;--accent:#ff7a1a;--accent2:#ffb347;--bad:#e5534b;--good:#6cc56c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:linear-gradient(#17130fee,#17130f00);pointer-events:none;z-index:5}
+#hud>*{pointer-events:auto}
+#lvl{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.res{display:flex;gap:4px;flex-wrap:wrap}
+#res{order:3;width:100%;flex-wrap:nowrap;gap:4px}
+#res .chip{flex:1 1 0;justify-content:center;min-width:0;overflow:hidden;font-size:11.5px;padding:3px 4px}
+.chip .cl{color:var(--quiet);margin-right:1px}
+.chip{display:inline-flex;align-items:center;gap:3px;background:#0008;border:1px solid var(--line);border-radius:999px;padding:2px 7px;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.d-money{background:#e8c341}.d-stone{background:#a59c91}.d-iron{background:#7f97b0}.d-obsidian{background:#9b5de5}
+.ibtn{width:34px;height:34px;border-radius:10px;background:#0008;border:1px solid var(--line);display:grid;place-items:center;font-size:16px}
+#sheet{position:fixed;left:0;right:0;bottom:0;height:46vh;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;display:flex;flex-direction:column;z-index:6;transition:transform .25s;box-shadow:0 -8px 24px #0007}
+#sheet.hide{transform:translateY(110%)}
+#sheet.mini{transform:translateY(calc(100% - 64px - env(safe-area-inset-bottom)))}
+#sheetHead{display:flex;align-items:center;gap:10px;padding:10px 12px 8px}
+#grab{position:absolute;left:50%;top:5px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#5a4b3e}
+#sheetTitle{font-weight:600;flex:1}
+#sheetTitle small{display:block;font-weight:400;color:var(--quiet);font-size:12px}
+.big{background:linear-gradient(#ff8a2a,#e85d0c);color:#fff;font-weight:700;border-radius:12px;padding:10px 18px;font-size:16px;box-shadow:0 2px 0 #9a3a05}
+.big:active{transform:translateY(1px)}
+.sec{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#list{overflow-y:auto;padding:0 10px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+.card h4{margin:0;font-size:14.5px}
+.card h4 span{color:var(--quiet);font-weight:400;font-size:12px;margin-left:6px}
+.card p{margin:0;color:var(--quiet);font-size:12.5px;grid-column:1}
+.card .cost{grid-column:1;display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.card .cost .chip{background:#0004}
+.card .cost .chip.no{color:var(--bad);border-color:#6b2a26}
+.card .buy{grid-column:2;grid-row:1/4;align-self:center;background:var(--accent);color:#fff;font-weight:700;border-radius:10px;padding:9px 14px}
+.card .buy:disabled{background:#4a3d33;color:#8d7d6d}
+.card.special{border-color:#8a6a2a;background:linear-gradient(#3a2e1c,#2c241d)}
+#playbar{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;z-index:6}
+#playbar.hide{display:none}
+#pstat{flex:1;font-size:13px;line-height:1.25}
+#pstat b{font-variant-numeric:tabular-nums}
+#bar{height:5px;border-radius:3px;background:#0007;margin-top:4px;overflow:hidden}
+#bar i{display:block;height:100%;background:var(--accent);width:0}
+.pill{background:#000a;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-weight:600;font-size:13px}
+#meteorBtn{position:fixed;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:7;background:linear-gradient(#ff8a2a,#c2410c);color:#fff;font-weight:700;border-radius:14px;padding:10px 14px;font-size:15px;box-shadow:0 3px 10px #000a}
+#meteorBtn.on{background:#3a2a20;border:1px solid var(--accent)}
+#aimBar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 92px);z-index:7;display:flex;align-items:center;gap:8px;background:#000c;border:1px solid var(--accent);border-radius:12px;padding:8px 10px;font-weight:600;font-size:14px}
+#aimBar span{flex:1}
+#meteorBtn.hide,#aimBar.hide{display:none}
+#modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:10}
+#modal.hide{display:none}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(420px,100%);max-height:88vh;overflow:auto;box-shadow:0 10px 40px #000a}
+.box h2{margin:0 0 4px;font-size:21px}
+.box h3{margin:14px 0 6px;font-size:14px;color:var(--quiet);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.box p{margin:6px 0;color:var(--quiet)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff10;font-size:14px}
+.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:16px}
+.btns>*{flex:1}
+.ghost{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:600}
+.mode{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.mode b{font-size:17px}
+.mode small{display:block;color:var(--quiet);margin-top:2px}
+.mode .acts{display:flex;gap:8px;margin-top:10px}
+.mode .acts button{flex:1}
+.logo{font-size:30px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(#ffd45a,#ff5a1a);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent2)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <button class="ibtn" id="menuBtn" aria-label="Menu">&#9776;</button>
+  <div id="lvl"></div>
+  <div class="res" id="res"></div>
+  <button class="ibtn" id="muteBtn" aria-label="Sound">&#128266;</button>
+</div>
+<div id="sheet" class="hide">
+  <div id="grab"></div>
+  <div id="sheetHead">
+    <div id="sheetTitle">Shop<small id="sheetSub"></small></div>
+    <button class="big" id="eruptBtn">Erupt</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="playbar" class="hide">
+  <div class="pill" id="pstat"><div id="ptext"></div><div id="bar"><i id="barFill"></i></div></div>
+  <button class="pill" id="followBtn">Follow</button>
+  <button class="pill" id="speedBtn">1&times;</button>
+  <button class="pill" id="skipBtn">Skip</button>
+</div>
+<button id="meteorBtn" class="hide" aria-label="Drop a meteor"></button>
+<div id="aimBar" class="hide"><span>Tap inside the city to drop a meteor</span><button class="pill" id="aimCancel">Cancel</button></div>
+<div id="modal" class="hide"><div class="box" id="box"></div></div>
+
+<script>
+'use strict';
+// ==SIM START==
+const N = 40, CX = 28, CY = 28;
+const VENTS = { A: {x: 7, y: 7}, W: {x: 4, y: 28}, N: {x: 28, y: 4} };
+const VAULT_CELLS = [[30, 26], [26, 30], [31, 31], [32, 28], [25, 25]];
+const WALL_SLOTS = [{c: -135, w: 20}, {c: -170, w: 15}, {c: -100, w: 15}, {c: 155, w: 15}];
+const WALL_R = 9, BERM_R = 12.5;
+const CHANNELS = [{a: [16, 18], b: [6, 33]}, {a: [18, 16], b: [33, 6]}];
+const BHP = {house: 50, workshop: 100, tower: 150, hall: 300, vault: 200, fire: 150, repair: 150};
+const RES = ['money', 'stone', 'iron', 'obsidian'];
+const VALUE = {money: 1, stone: 0.5, iron: 2, obsidian: 5};
+const STEP = 1 / 30;
+
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const I = (x, y) => y * N + x;
+function angDiff(a, b) { let d = (a - b) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
+function line4(x0, y0, x1, y1) {
+  const pts = [[x0, y0]];
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
+  let ix = 0, iy = 0;
+  while (ix < dx || iy < dy) {
+    if ((0.5 + ix) / dx < (0.5 + iy) / dy) { x0 += sx; ix++; } else { y0 += sy; iy++; }
+    pts.push([x0, y0]);
+  }
+  return pts;
+}
+function slotCells(slot, R) {
+  const out = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = x - CX, dy = y - CY, d = Math.hypot(dx, dy);
+    if (Math.abs(d - R) > 0.7) continue;
+    const a = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (Math.abs(angDiff(a, slot.c)) <= slot.w) out.push(I(x, y));
+  }
+  return out;
+}
+function terrain(seed, extraVents) {
+  const r = mulberry(seed), G = 9, g = [];
+  for (let i = 0; i < (G + 1) * (G + 1); i++) g.push(r());
+  const h = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const gx = x / N * G, gy = y / N * G, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+    const v = g[iy * (G + 1) + ix] * (1 - fx) * (1 - fy) + g[iy * (G + 1) + ix + 1] * fx * (1 - fy) +
+      g[(iy + 1) * (G + 1) + ix] * (1 - fx) * fy + g[(iy + 1) * (G + 1) + ix + 1] * fx * fy;
+    let z = 0.08 * (78 - x - y) + 0.06 * Math.abs(x - y) + (v - 0.5) * 0.5;
+    const dA = Math.hypot(x - VENTS.A.x, y - VENTS.A.y);
+    if (dA < 11) z += 6 * Math.pow(1 - dA / 11, 1.3);
+    if (dA < 1.6) z -= 0.7;
+    for (const k of extraVents) {
+      const d = Math.hypot(x - VENTS[k].x, y - VENTS[k].y);
+      if (d < 6) z += 2.4 * Math.pow(1 - d / 6, 1.3);
+      if (d < 1.2) z -= 0.4;
+    }
+    const dc = Math.hypot(x - CX, y - CY);
+    if (dc < 8) z -= 0.35 * (1 - dc / 8);
+    h[I(x, y)] = z;
+  }
+  return h;
+}
+
+// cfg: {seed, citySeed, radius, vaults:[{bunker}], forts:[{type,slot,hpFrac,iron,obsidian}], channels, flags, ironMelt, p:{...}}
+function buildWorld(cfg) {
+  const extra = cfg.p.vents.filter(k => k !== 'A');
+  const h = terrain(cfg.seed, extra);
+  const NN = N * N;
+  const W = {
+    t: 0, cfg, p: cfg.p, h, L: new Float32Array(NN), T: new Float32Array(NN), wh: new Float32Array(NN),
+    dL: new Float32Array(NN), dH: new Float32Array(NN), segOf: new Int16Array(NN).fill(-1),
+    sink: new Uint8Array(NN), trench: new Uint8Array(NN), rock: new Uint8Array(NN), harvested: new Uint8Array(NN),
+    segs: [], buildings: [], bombs: [], events: [], quakeT: [], obsidian: 0, done: false, moved: 0, lavaCells: 0,
+    terrainDirty: true, surgeDone: !cfg.p.surge, flags: cfg.flags || {}
+  };
+  W.vents = cfg.p.vents.map(k => VENTS[k]);
+  for (let c = 0; c < (cfg.channels || 0); c++) {
+    const ch = CHANNELS[c], pts = line4(ch.a[0], ch.a[1], ch.b[0], ch.b[1]), h0 = h[I(ch.a[0], ch.a[1])];
+    pts.forEach(([x, y], k) => {
+      const t = k / (pts.length - 1), i = I(x, y);
+      h[i] = Math.min(h[i], h0 - 0.9 - 1.5 * t);
+      W.trench[i] = 1;
+    });
+    W.sink[I(ch.b[0], ch.b[1])] = 1;
+  }
+  (cfg.forts || []).forEach(f => {
+    const isWall = f.type === 'wall';
+    const cells = slotCells(WALL_SLOTS[f.slot], isWall ? WALL_R : BERM_R);
+    const max = isWall ? ((f.iron && !cfg.ironMelt) ? 600 : 300) : 100;
+    const seg = {type: f.type, slot: f.slot, max, hp: max * (f.hpFrac == null ? 1 : f.hpFrac), iron: !!f.iron, obsidian: !!f.obsidian, height: isWall ? 1.5 : 0.6, src: f};
+    const si = W.segs.length;
+    W.segs.push(seg);
+    seg.cells = cells.filter(i => {
+      if (W.segOf[i] >= 0 || W.trench[i]) return false;
+      W.segOf[i] = si; W.wh[i] = seg.hp > 0 ? seg.height : 0; return true;
+    });
+  });
+  // wall-adjacent cells (for cisterns & obsidian harvest)
+  W.wallNb = new Int16Array(NN).fill(-1);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = I(x, y);
+    if (W.segOf[i] >= 0) continue;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const s = W.segOf[I(nx, ny)];
+      if (s >= 0 && W.segs[s].type === 'wall') { W.wallNb[i] = s; break; }
+    }
+  }
+  // city
+  const r = mulberry(cfg.citySeed);
+  const reserved = new Set(VAULT_CELLS.map(([x, y]) => I(x, y)));
+  const stationCfg = cfg.stations || [], repairCfg = cfg.repairs || [];
+  stationCfg.concat(repairCfg).forEach((st, k) => reserved.add(I(FIRE_CELLS[k][0], FIRE_CELLS[k][1])));
+  const mult = W.flags.concrete ? 3 : 1;
+  const add = (type, x, y, ex) => {
+    const max = BHP[type] * mult * (ex && ex.bunker ? 4 : 1);
+    W.buildings.push(Object.assign({type, x, y, i: I(x, y), max, hp: max}, ex || {}));
+  };
+  add('hall', CX, CY);
+  stationCfg.forEach((st, k) => add('fire', FIRE_CELLS[k][0], FIRE_CELLS[k][1], {si: k}));
+  repairCfg.forEach((st, k) => { const c = FIRE_CELLS[stationCfg.length + k]; add('repair', c[0], c[1], {ri: k}); });
+  (cfg.vaults || []).forEach((v, k) => add('vault', VAULT_CELLS[k][0], VAULT_CELLS[k][1], {vi: k, bunker: !!v.bunker}));
+  for (let y = CY - 7; y <= CY + 7; y++) for (let x = CX - 7; x <= CX + 7; x++) {
+    const d = Math.hypot(x - CX, y - CY);
+    const u = r(), v = r();
+    if (d > cfg.radius || d < 1 || reserved.has(I(x, y)) || u > 0.62) continue;
+    const type = (d > cfg.radius - 1.6 && v < 0.22) ? 'tower' : (v < 0.42 ? 'workshop' : 'house');
+    add(type, x, y);
+  }
+  // schedule bombs and quakes
+  const rr = mulberry(cfg.seed * 31 + 7);
+  for (let b = 0; b < cfg.p.bombs; b++) {
+    const t0 = 2 + rr() * Math.max(1, cfg.p.dur - 4);
+    const ang = rr() * Math.PI * 2, rad = Math.sqrt(rr()) * 7.5;
+    const tx = Math.round(CX + Math.cos(ang) * rad), ty = Math.round(CY + Math.sin(ang) * rad);
+    const v = W.vents[Math.floor(rr() * W.vents.length)];
+    W.bombs.push({t0, tf: t0 + 2.2, sx: v.x, sy: v.y, tx, ty, hit: false});
+  }
+  setupFire(W, stationCfg);
+  setupRepair(W, repairCfg);
+  W.meteors = [];
+  for (let q = 0; q < cfg.p.quakes; q++) W.quakeT.push(4 + (q + 0.5) * (cfg.p.dur - 4) / cfg.p.quakes);
+  return W;
+}
+
+// ---------- fire department ----------
+// Trucks leave the station, stand beside a target, spray, then either harden 2 lava squares into
+// obsidian rock or put out one burning building (healing it 25%). Fire itself is visual only.
+// station spots: free cells nearest the town hall first, then outward (on grass beyond the city if needed)
+const FIRE_CELLS = (() => {
+  const out = [], skip = new Set(VAULT_CELLS.map(([x, y]) => x + ',' + y).concat([CX + ',' + CY]));
+  for (let y = CY - 8; y <= CY + 8; y++) for (let x = CX - 8; x <= CX + 8; x++) {
+    const d = Math.hypot(x - CX, y - CY);
+    if (d < 1 || d > 7.6 || skip.has(x + ',' + y)) continue;
+    out.push([x, y, d + (Math.atan2(y - CY, x - CX) + Math.PI) * 0.001]);
+  }
+  out.sort((a, b) => a[2] - b[2]);
+  const first = out.findIndex(c => c[0] === 26 && c[1] === 27);
+  if (first > 0) out.unshift(out.splice(first, 1)[0]);
+  return out.map(c => [c[0], c[1]]);
+})();
+const FIRE_RANGE = 12, TRUCK_SPRAY = 1.5, TRUCK_HEAL = 0.25;
+function setupFire(W, cfgs) {
+  W.trucks = [];
+  W.bAt = new Int16Array(N * N).fill(-1);
+  W.buildings.forEach((b, k) => { W.bAt[b.i] = k; });
+  W.stationsB = W.buildings.filter(b => b.type === 'fire');
+  W.trucksLostBy = W.stationsB.map(() => 0);
+  let id = 0;
+  W.stationsB.forEach((st, si) => {
+    const n = (cfgs[si] && cfgs[si].trucks) || 0;
+    for (let k = 0; k < n; k++, id++) W.trucks.push({id, si, home: st, cell: st.i, x: st.x, y: st.y, fx: st.x, fy: st.y, tStart: 0, travel: 0, job: null, lost: false, wait: id * 0.3});
+  });
+  W.cooledByTrucks = 0; W.healedByTrucks = 0; W.trucksLost = 0;
+}
+function buildingDistance(W) {
+  const d = new Int16Array(N * N).fill(999), q = [];
+  for (const b of W.buildings) if (b.hp > 0 && b.type !== 'fire') { d[b.i] = 0; q.push(b.i); }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % N, y = (i / N) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const j = ny * N + nx;
+      if (d[j] > d[i] + 1) { d[j] = d[i] + 1; q.push(j); }
+    }
+  }
+  return d;
+}
+function standCell(W, target, claimed, home) {
+  const tx = target % N, ty = (target / N) | 0, sx = home.x, sy = home.y;
+  let best = -1, bd = 1e9;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = tx + dx, y = ty + dy;
+    if ((!dx && !dy) || x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+    const j = y * N + x;
+    if (W.L[j] > 0.01 || W.segOf[j] >= 0 || W.trench[j] || claimed.has('s' + j)) continue;
+    if (W.bAt[j] >= 0 && W.buildings[W.bAt[j]].hp > 0) continue;
+    let hot = 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const k = ny * N + nx; if (W.L[k] > 0.03) hot += W.L[k]; }
+    const dd = Math.hypot(x - sx, y - sy) * 0.15 - (W.h[j] + W.wh[j] - W.h[target]) * 2 + hot * 3;
+    if (dd < bd) { bd = dd; best = j; }
+  }
+  return best;
+}
+function assignTruck(W, tk) {
+  const claimed = new Set();
+  for (const o of W.trucks) if (o.job && !o.lost) { o.job.cells.forEach(c => claimed.add('c' + c)); if (o.job.b) claimed.add('b' + o.job.b.i); claimed.add('s' + o.cell); }
+  const dist = W.bdist;
+  const lava = [];
+  for (let i = 0; i < N * N; i++) {
+    if (W.L[i] <= 0.03 || W.T[i] <= 0.3 || claimed.has('c' + i) || dist[i] > 6) continue;
+    if (Math.hypot(i % N - CX, ((i / N) | 0) - CY) > FIRE_RANGE) continue;
+    lava.push(i);
+  }
+  lava.sort((a, b) => dist[a] - dist[b] || W.L[b] - W.L[a]);
+  const fires = W.buildings.filter(b => b.burning && b.hp > 0 && b.hp < b.max && !claimed.has('b' + b.i)).sort((a, b) => a.hp / a.max - b.hp / b.max);
+  const tryLava = () => {
+    for (let k = 0; k < Math.min(8, lava.length); k++) {
+      const c1 = lava[k], s = standCell(W, c1, claimed, tk.home);
+      if (s < 0) continue;
+      const x = c1 % N, y = (c1 / N) | 0;
+      let c2 = -1, d2 = 999;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const j = ny * N + nx;
+        if (W.L[j] > 0.03 && !claimed.has('c' + j) && dist[j] < d2) { d2 = dist[j]; c2 = j; }
+      }
+      return {kind: 'cool', cells: c2 >= 0 ? [c1, c2] : [c1], stand: s};
+    }
+    return null;
+  };
+  const tryFire = () => {
+    for (const b of fires) { const s = standCell(W, b.i, claimed, tk.home); if (s >= 0) return {kind: 'douse', cells: [], b, stand: s}; }
+    return null;
+  };
+  const urgent = lava.length && dist[lava[0]] <= 2;
+  const job = urgent ? (tryLava() || tryFire()) : (tryFire() || tryLava());
+  if (!job) { tk.wait = W.t + 0.6; return; }
+  const sx = tk.cell % N, sy = (tk.cell / N) | 0, nx = job.stand % N, ny = (job.stand / N) | 0;
+  tk.fx = sx; tk.fy = sy; tk.cell = job.stand; tk.x = nx; tk.y = ny;
+  tk.tStart = W.t; tk.travel = 0.5 + Math.hypot(nx - sx, ny - sy) * 0.07;
+  job.tDone = W.t + tk.travel + TRUCK_SPRAY; job.tNext = job.tDone + 0.5;
+  tk.job = job;
+  W.events.push({type: 'dispatch', tk});
+}
+// ---------- repair stations ----------
+// One repair truck per station. It drives to a wrecked fire truck or the most damaged building, works for
+// 2 s, then succeeds half the time: a fire truck goes back into service; a building regains 50% HP
+// (rubble is rebuilt at 50%, except vaults, whose contents are gone once they fall).
+const REPAIR_WORK = 2, REPAIR_HEAL = 0.5, REPAIR_CHANCE = 0.5;
+function setupRepair(W, cfgs) {
+  W.rtrucks = [];
+  W.repairsB = W.buildings.filter(b => b.type === 'repair');
+  W.rLostBy = W.repairsB.map(() => 0);
+  W.fixTries = 0; W.fixes = 0; W.rLost = 0;
+  W.rrng = mulberry(W.cfg.seed * 53 + 11);
+  W.repairsB.forEach((st, si) => {
+    const n = (cfgs[si] && cfgs[si].trucks) || 0;
+    for (let k = 0; k < n; k++) W.rtrucks.push({id: 100 + si, kind: 'repair', si, home: st, cell: st.i, x: st.x, y: st.y, fx: st.x, fy: st.y, tStart: 0, travel: 0, job: null, lost: false, wait: 1 + si * 0.4});
+  });
+}
+function assignRepair(W, tk) {
+  const claimed = new Set();
+  for (const o of W.rtrucks) if (o.job && !o.lost) { claimed.add('t' + (o.job.ft ? o.job.ft.id : -1)); if (o.job.b) claimed.add('b' + o.job.b.i); claimed.add('s' + o.cell); }
+  for (const o of W.trucks) if (!o.lost) claimed.add('s' + o.cell);
+  let job = null;
+  for (const ft of W.trucks) {
+    if (!ft.lost || claimed.has('t' + ft.id) || W.L[ft.cell] > 0.02 || ft.home.hp <= 0) continue;
+    const s = standCell(W, ft.cell, claimed, tk.home);
+    if (s >= 0) { job = {kind: 'fixTruck', ft, stand: s}; break; }
+  }
+  if (!job) {
+    const cands = W.buildings.filter(b => b.hp < b.max && !claimed.has('b' + b.i) && W.L[b.i] <= 0.02 && !(b.hp <= 0 && b.type === 'vault'))
+      .sort((a, b) => a.hp / a.max - b.hp / b.max || b.max - a.max);
+    for (const b of cands.slice(0, 8)) { const s = standCell(W, b.i, claimed, tk.home); if (s >= 0) { job = {kind: 'fixBuilding', b, stand: s}; break; } }
+  }
+  if (!job) { tk.wait = W.t + 0.8; return; }
+  job.cells = [];
+  const sx = tk.cell % N, sy = (tk.cell / N) | 0, nx = job.stand % N, ny = (job.stand / N) | 0;
+  tk.fx = sx; tk.fy = sy; tk.cell = job.stand; tk.x = nx; tk.y = ny;
+  tk.tStart = W.t; tk.travel = 0.5 + Math.hypot(nx - sx, ny - sy) * 0.07;
+  job.tDone = W.t + tk.travel + REPAIR_WORK; job.tNext = job.tDone + 0.5;
+  tk.job = job;
+}
+function repairStep(W) {
+  if (!W.rtrucks || !W.rtrucks.length) return;
+  for (const tk of W.rtrucks) {
+    if (tk.lost || tk.home.hp <= 0) continue;
+    if (tk.cell !== tk.home.i && W.L[tk.cell] > 0.05 && W.T[tk.cell] > 0.4) {
+      if (W.L[tk.cell] > 0.3 || W.T[tk.cell] > 0.85) { tk.lost = true; tk.job = null; W.rLost++; W.rLostBy[tk.si]++; W.events.push({type: 'truckLost', tk}); continue; }
+      const sx = tk.cell % N, sy = (tk.cell / N) | 0;
+      tk.fx = sx; tk.fy = sy; tk.cell = tk.home.i; tk.x = tk.home.x; tk.y = tk.home.y;
+      tk.tStart = W.t; tk.travel = 0.4 + Math.hypot(tk.home.x - sx, tk.home.y - sy) * 0.07;
+      tk.job = null; tk.wait = W.t + tk.travel;
+      continue;
+    }
+    const j = tk.job;
+    if (j) {
+      if (!j.done && W.t >= j.tDone) {
+        j.done = true; W.fixTries++;
+        const ok = W.rrng() < REPAIR_CHANCE;
+        if (ok && j.kind === 'fixTruck' && j.ft.lost && W.L[j.ft.cell] <= 0.02) {
+          const ft = j.ft;
+          ft.lost = false; ft.job = null; ft.wait = W.t + 0.5; ft.fx = ft.x; ft.fy = ft.y; ft.travel = 0;
+          W.trucksLost--; W.trucksLostBy[ft.si]--; W.fixes++;
+          W.events.push({type: 'fix', ok: true, x: ft.x, y: ft.y, i: ft.cell});
+        } else if (ok && j.kind === 'fixBuilding' && W.L[j.b.i] <= 0.02 && j.b.hp < j.b.max) {
+          const b = j.b, was = b.hp;
+          b.hp = Math.min(b.max, Math.max(b.hp, 0) + REPAIR_HEAL * b.max);
+          b.burning = false;
+          if (was <= 0) b.fallAt = 0;
+          W.fixes++;
+          W.events.push({type: 'fix', ok: true, x: b.x, y: b.y, i: b.i, rebuilt: was <= 0});
+        } else {
+          const at = j.ft ? j.ft : j.b;
+          W.events.push({type: 'fix', ok: false, x: at.x, y: at.y, i: at.ft ? at.cell : (at.i != null ? at.i : at.cell)});
+        }
+      }
+      if (W.t >= j.tNext) tk.job = null;
+    }
+    if (!tk.job && W.t >= tk.wait) assignRepair(W, tk);
+  }
+}
+
+function loseTruck(W, tk, cause) {
+  tk.lost = true; tk.job = null; W.trucksLost++; W.trucksLostBy[tk.si]++;
+  W.events.push({type: 'truckLost', tk, cause});
+}
+function fireStep(W) {
+  if (!W.trucks || !W.trucks.length) return;
+  if (!W.bdistT || W.t - W.bdistT > 0.5) { W.bdist = buildingDistance(W); W.bdistT = W.t; }
+  for (const tk of W.trucks) {
+    if (tk.lost || tk.home.hp <= 0) continue;
+    if (tk.cell !== tk.home.i && W.L[tk.cell] > 0.05 && W.T[tk.cell] > 0.4) {
+      if (W.L[tk.cell] > 0.3 || W.T[tk.cell] > 0.85) { loseTruck(W, tk, 'lava'); continue; }
+      // escape: abandon the job and drive back to the station
+      const sx = tk.cell % N, sy = (tk.cell / N) | 0;
+      tk.fx = sx; tk.fy = sy; tk.cell = tk.home.i; tk.x = tk.home.x; tk.y = tk.home.y;
+      tk.tStart = W.t; tk.travel = 0.4 + Math.hypot(tk.home.x - sx, tk.home.y - sy) * 0.07;
+      tk.job = null; tk.wait = W.t + tk.travel; W.events.push({type: 'retreat', tk});
+      continue;
+    }
+    const j = tk.job;
+    if (j) {
+      if (!j.done && W.t >= j.tDone) {
+        j.done = true;
+        if (j.kind === 'cool') {
+          for (const c of j.cells) {
+            if (W.L[c] < 0.003) continue;
+            W.h[c] += W.L[c] * 0.8; W.L[c] = 0; W.T[c] = 0; W.rock[c] = 1; W.terrainDirty = true;
+            W.obsidian++; W.cooledByTrucks++;
+            const x = c % N, y = (c / N) | 0;
+            for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+              if (nx >= 0 && ny >= 0 && nx < N && ny < N) W.T[ny * N + nx] *= 0.85;
+            }
+          }
+          W.events.push({type: 'cool', cells: j.cells});
+        } else if (j.b.hp > 0) {
+          j.b.burning = false;
+          j.b.hp = Math.min(j.b.max, j.b.hp + TRUCK_HEAL * j.b.max);
+          W.healedByTrucks++;
+          W.events.push({type: 'douse', b: j.b});
+        }
+      }
+      if (W.t >= j.tNext) tk.job = null;
+    }
+    if (!tk.job && W.t >= tk.wait) assignTruck(W, tk);
+  }
+}
+
+function damageBuilding(W, b, dmg, cause) {
+  if (b.hp <= 0) return;
+  b.hp -= dmg;
+  if (b.hp <= 0) { b.hp = 0; W.events.push({type: b.type === 'vault' ? 'vault' : 'building', b, cause}); }
+}
+function damageSeg(W, si, dmg) {
+  const s = W.segs[si];
+  if (s.hp <= 0) return;
+  s.hp -= dmg;
+  if (s.hp <= 0) {
+    s.hp = 0;
+    for (const i of s.cells) W.wh[i] = 0;
+    W.events.push({type: 'wall', seg: s});
+  }
+}
+
+function step(W, dt) {
+  const {L, T, h, wh, dL, dH, p} = W;
+  W.t += dt;
+  // vents
+  if (W.t < p.dur) {
+    for (const v of W.vents) {
+      const i = I(v.x, v.y), add = p.rate * dt;
+      T[i] = (T[i] * L[i] + add) / (L[i] + add);
+      L[i] += add;
+    }
+  }
+  // flow
+  dL.fill(0); dH.fill(0);
+  let moved = 0;
+  const nbx = [1, -1, 0, 0], nby = [0, 0, 1, -1];
+  const oj = [0, 0, 0, 0], oq = [0, 0, 0, 0];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, l = L[i];
+    if (l < 0.002) continue;
+    const s = h[i] + wh[i] + l;
+    const seg = W.segOf[i];
+    const f = p.fluid * Math.pow(Math.max(T[i], 0.05), 1.5) * (seg >= 0 && W.segs[seg].type === 'berm' && wh[i] > 0 ? 0.8 : 1);
+    let tot = 0, k = 0;
+    for (let n = 0; n < 4; n++) {
+      const nx = x + nbx[n], ny = y + nby[n];
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const j = ny * N + nx, sn = h[j] + wh[j] + L[j];
+      if (sn < s) { const q = (s - sn) * 0.12 * f; oj[k] = j; oq[k] = q; k++; tot += q; }
+    }
+    if (!tot) continue;
+    const lim = l * 0.5, sc = tot > lim ? lim / tot : 1, ti = T[i];
+    for (let m = 0; m < k; m++) { const q = oq[m] * sc; dL[oj[m]] += q; dH[oj[m]] += q * ti; }
+    dL[i] -= tot * sc; dH[i] -= tot * sc * ti;
+    moved += tot * sc;
+  }
+  W.moved = moved;
+  let cells = 0, frontI = -1, frontK = -1;
+  for (let i = 0; i < N * N; i++) {
+    if (!dL[i] && !L[i]) continue;
+    const nl = L[i] + dL[i];
+    if (nl > 1e-5) { T[i] = Math.min(1, Math.max(0, (T[i] * L[i] + dH[i]) / nl)); L[i] = nl; } else { L[i] = 0; T[i] = 0; continue; }
+    const x = i % N, y = (i / N) | 0;
+    if (x === 0 || y === 0 || x === N - 1 || y === N - 1) { L[i] = 0; T[i] = 0; continue; }
+    if (W.sink[i]) { L[i] = Math.max(0, L[i] - 0.3 * dt); if (L[i] < 0.002) { L[i] = 0; T[i] = 0; continue; } }
+    // cooling
+    const nb = W.wallNb[i];
+    const boost = (W.flags.cisterns && nb >= 0 && W.segs[nb].hp > 0) ? 2 : 1;
+    T[i] -= dt * p.cool * (1 + 0.15 / (L[i] + 0.05)) * boost;
+    if (T[i] < 0.22) {
+      if (L[i] > 0.02) { h[i] += L[i] * 0.8; W.rock[i] = 1; W.terrainDirty = true; }
+      L[i] = 0; T[i] = 0;
+      if (nb >= 0 && W.segs[nb].hp > 0 && !W.harvested[i]) { W.harvested[i] = 1; W.obsidian++; }
+      continue;
+    }
+    if (L[i] > 0.02) { cells++; if (x + y > frontK) { frontK = x + y; frontI = i; } }
+  }
+  W.lavaCells = cells; W.frontI = frontI;
+  // heat damage to buildings
+  for (const b of W.buildings) {
+    if (b.hp <= 0) continue;
+    const l = L[b.i];
+    if (l > 0.03) { b.scorched = true; b.heatT = W.t; b.burning = true; damageBuilding(W, b, p.heat * 22 * T[b.i] * dt, 'lava'); }
+  }
+  // walls
+  for (let si = 0; si < W.segs.length; si++) {
+    const s = W.segs[si];
+    if (s.hp <= 0) continue;
+    const heatK = s.obsidian ? 0 : 0.7 * p.heat;
+    let dmg = 0;
+    for (const c of s.cells) {
+      const x = c % N, y = (c / N) | 0;
+      if (L[c] > 0.03) dmg += heatK * T[c];
+      for (let n = 0; n < 4; n++) {
+        const nx = x + nbx[n], ny = y + nby[n];
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const j = ny * N + nx;
+        if (W.segOf[j] === si || L[j] <= 0.03) continue;
+        const press = Math.max(0, h[j] + L[j] - h[c]);
+        dmg += 0.9 * press + heatK * T[j];
+      }
+    }
+    if (dmg) damageSeg(W, si, dmg * dt);
+  }
+  // quakes
+  while (W.quakeT.length && W.t >= W.quakeT[0]) {
+    W.quakeT.shift();
+    const dmg = 12 * p.quake * (W.flags.footings ? 0.5 : 1);
+    W.events.push({type: 'quake', mag: p.quake});
+    for (const b of W.buildings) damageBuilding(W, b, dmg, 'quake');
+  }
+  // bombs
+  for (const bm of W.bombs) {
+    if (bm.hit || W.t < bm.tf) continue;
+    bm.hit = true;
+    W.events.push({type: 'bomb', bm});
+    for (const b of W.buildings) {
+      if (Math.hypot(b.x - bm.tx, b.y - bm.ty) <= 1.5) damageBuilding(W, b, 40 * (W.flags.roofs && b.type !== 'vault' ? 0.5 : 1), 'bomb');
+    }
+    const hitSegs = new Set();
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = bm.tx + dx, y = bm.ty + dy;
+      if (x >= 0 && y >= 0 && x < N && y < N && W.segOf[I(x, y)] >= 0) hitSegs.add(W.segOf[I(x, y)]);
+    }
+    hitSegs.forEach(si => damageSeg(W, si, 25));
+    for (const tk of W.rtrucks) if (!tk.lost && tk.cell !== tk.home.i && Math.hypot(tk.x - bm.tx, tk.y - bm.ty) <= 1.5) { tk.lost = true; tk.job = null; W.rLost++; W.rLostBy[tk.si]++; W.events.push({type: 'truckLost', tk}); }
+    for (const tk of W.trucks) if (!tk.lost && tk.cell !== tk.home.i && Math.hypot(tk.x - bm.tx, tk.y - bm.ty) <= 1.5) loseTruck(W, tk, 'bomb');
+  }
+  // meteors the player aimed: twice a rock bomb's damage over the same blast; ash roofs halve it for buildings that have them
+  for (const mt of W.meteors) {
+  if (mt.hit || W.t < mt.tf) continue;
+  {
+    mt.hit = true;
+    W.events.push({type: 'meteor', mt});
+    for (const b of W.buildings) {
+      if (Math.hypot(b.x - mt.tx, b.y - mt.ty) <= 1.5) damageBuilding(W, b, 80 * (W.flags.roofs && b.type !== 'vault' ? 0.5 : 1), 'meteor');
+    }
+    const hit = new Set();
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = mt.tx + dx, y = mt.ty + dy;
+      if (x >= 0 && y >= 0 && x < N && y < N && W.segOf[I(x, y)] >= 0) hit.add(W.segOf[I(x, y)]);
+    }
+    hit.forEach(si => damageSeg(W, si, 50));
+    for (const tk of (W.trucks || []).concat(W.rtrucks || [])) if (!tk.lost && tk.cell !== tk.home.i && Math.hypot(tk.x - mt.tx, tk.y - mt.ty) <= 1.5) { tk.lost = true; tk.job = null; W.events.push({type: 'truckLost', tk}); if (tk.kind === 'repair') { W.rLost++; W.rLostBy[tk.si]++; } else { W.trucksLost++; W.trucksLostBy[tk.si]++; } }
+  }
+  }
+  fireStep(W);
+  repairStep(W);
+  // pyroclastic surge
+  if (!W.surgeDone && W.t >= 1.2) {
+    W.surgeDone = true;
+    W.events.push({type: 'surge'});
+    const ax = VENTS.A.x + 0.5, ay = VENTS.A.y + 0.5;
+    for (const b of W.buildings) {
+      let blocked = false;
+      for (let k = 1; k < 48 && !blocked; k++) {
+        const f = k / 48, x = Math.floor(ax + (b.x + 0.5 - ax) * f), y = Math.floor(ay + (b.y + 0.5 - ay) * f);
+        const si = W.segOf[I(x, y)];
+        if (si >= 0 && W.segs[si].type === 'wall' && W.segs[si].hp > 0) blocked = true;
+      }
+      damageBuilding(W, b, blocked ? 11 : 45, 'surge');
+    }
+  }
+  if ((W.t > p.dur + 3 && (moved < 0.02 || cells === 0)) || W.t >= 90) W.done = true;
+}
+
+// a meteor may only be aimed inside the wall ring around the city
+const METEOR_RANGE = WALL_R + 1, METEOR_FALL = 1.5;
+const meteorTarget = (x, y) => x >= 0 && y >= 0 && x < N && y < N && Math.hypot(x - CX, y - CY) <= METEOR_RANGE;
+function launchMeteor(W, tx, ty) {
+  if (!meteorTarget(tx, ty)) return false;
+  W.meteors.push({t0: W.t, tf: W.t + METEOR_FALL, tx, ty, hit: false});
+  return true;
+}
+function runToEnd(W) { let guard = 0; while (!W.done && guard++ < 4000) step(W, STEP); W.events.length = 0; return W; }
+
+function tally(W) {
+  const total = W.buildings.length;
+  const standing = W.buildings.filter(b => b.hp > 0).length;
+  const vaultsLost = W.buildings.filter(b => b.type === 'vault' && b.hp <= 0).map(b => b.vi);
+  const destroyedNonVault = W.buildings.filter(b => b.type !== 'vault' && b.hp <= 0).length;
+  const dead = type => W.buildings.filter(b => b.type === type && b.hp <= 0).length;
+  const vaultDamage = W.buildings.filter(b => b.type === 'vault').map(b => 1 - Math.max(0, b.hp) / b.max);
+  let rockCells = 0;
+  for (let i = 0; i < W.rock.length; i++) rockCells += W.rock[i];
+  return {total, standing, share: standing / total, vaultsLost, destroyedNonVault, obsidian: W.obsidian, vaultDamage, rockCells,
+    fixTries: W.fixTries || 0, fixes: W.fixes || 0, rLost: W.rLost || 0, rLostBy: W.rLostBy || [],
+    trucksLost: W.trucksLost || 0, trucksLostBy: W.trucksLostBy || [], cooledByTrucks: W.cooledByTrucks || 0, healedByTrucks: W.healedByTrucks || 0,
+    deadWorkshops: dead('workshop'), deadTowers: dead('tower'), deadHall: dead('hall'),
+    segs: W.segs.map(s => ({src: s.src, frac: Math.max(0, s.hp) / s.max}))};
+}
+
+// ---------- campaigns ----------
+const DEFEND_LEVELS = [
+  {name: 'Smolder', text: 'One vent, slow lava, no earthquakes. A gentle start.', vents: ['A'], rate: 0.9, dur: 28, fluid: 1.0, heat: 1.0, quake: 0, quakes: 0, bombs: 0, tribute: {money: 300, stone: 150, iron: 60, obsidian: 0}},
+  {name: 'Rumble', text: 'Adds a magnitude-1 earthquake. Every building takes a hit, walls or not.', vents: ['A'], rate: 1.1, dur: 30, fluid: 1.0, heat: 1.0, quake: 1, quakes: 1, bombs: 0, tribute: {money: 400, stone: 200, iron: 80, obsidian: 10}},
+  {name: 'Fire Rain', text: 'Faster lava and 8 rock bombs that fly over your walls.', vents: ['A'], rate: 1.2, dur: 32, fluid: 1.3, heat: 1.1, quake: 1, quakes: 1, bombs: 8, tribute: {money: 500, stone: 250, iron: 100, obsidian: 20}},
+  {name: 'Twin Vents', text: 'A second vent opens to the west. Lava comes from two directions.', vents: ['A', 'W'], rate: 1.0, dur: 32, fluid: 1.3, heat: 1.2, quake: 2, quakes: 2, bombs: 8, tribute: {money: 650, stone: 300, iron: 120, obsidian: 30}},
+  {name: 'Cataclysm', text: 'Hot lava, two vents, two magnitude-3 quakes and 16 bombs. Final level.', vents: ['A', 'W'], rate: 1.3, dur: 36, fluid: 1.4, heat: 1.6, quake: 3, quakes: 2, bombs: 16, tribute: null}
+];
+const W4 = (slot, ex) => Object.assign({type: 'wall', slot}, ex || {});
+const B4 = slot => ({type: 'berm', slot});
+const DESTROY_LEVELS = [
+  {name: 'Hamlet', text: 'No defenses at all. Two vaults.', radius: 4, vaults: 2, loot: {money: 250, iron: 40, obsidian: 10}, forts: [], channels: 0, flags: {}},
+  {name: 'Walled Town', text: 'Two stone walls and a berm face the volcano. The north side is open.', radius: 5, vaults: 2, loot: {money: 400, iron: 70, obsidian: 20}, forts: [W4(0), W4(1), B4(0)], channels: 0, flags: {}},
+  {name: 'Canal City', text: 'Three walls, a diversion channel, cooling cisterns and a 2-truck fire department.', radius: 5.5, vaults: 3, loot: {money: 550, iron: 100, obsidian: 35}, forts: [W4(0), W4(1), W4(2)], channels: 1, flags: {cisterns: true}, fire: 1},
+  {name: 'Iron Keep', text: 'Four iron-banded walls, quake footings, ash roofs, bunkered vaults and a 4-truck fire department.', radius: 6, vaults: 4, bunkers: true, loot: {money: 700, iron: 140, obsidian: 50}, forts: [W4(0, {iron: true}), W4(1, {iron: true}), W4(2, {iron: true}), W4(3, {iron: true})], channels: 0, flags: {footings: true, roofs: true}, fire: 2},
+  {name: 'Capital', text: 'Super Concrete, three iron-banded walls, berms, two channels, a 4-truck fire department and five vaults. The west flank is thin.', radius: 6.5, vaults: 5, loot: {money: 900, iron: 180, obsidian: 70}, forts: [0, 1, 2].map(s => W4(s, {iron: true})).concat([0, 1].map(B4)), channels: 2, flags: {cisterns: true, footings: true, roofs: true, concrete: true}, fire: 2}
+];
+
+function newDefend() {
+  return {mode: 'defend', level: 0, res: {money: 400, stone: 200, iron: 80, obsidian: 20}, forts: [], channels: 0,
+    flags: {concrete: false, cisterns: false, roofs: false, footings: false}, vaults: [{bunker: false}, {bunker: false}], stations: [], repairs: [], score: 0, done: false, history: []};
+}
+function newDestroy() {
+  return {mode: 'destroy', level: 0, res: {money: 300, stone: 0, iron: 60, obsidian: 20},
+    up: {hot: 0, flow: 0, quake: 0, chamber: 0, vent: 0, surge: 0, fissure: 0}, meteors: 0, score: 0, done: false, history: []};
+}
+// stations: [{tier 1|2, trucks}]; older saves kept a single {tier, trucks} as s.fire
+function stationsOf(s) {
+  if (!s.stations) { s.stations = s.fire && s.fire.tier > 0 ? [{tier: s.fire.tier, trucks: s.fire.trucks}] : []; delete s.fire; }
+  return s.stations;
+}
+function defendConfig(s) {
+  const L = DEFEND_LEVELS[s.level];
+  return {seed: 1000 + s.level * 17, citySeed: 4242, radius: 6, vaults: s.vaults, forts: s.forts, channels: s.channels, flags: s.flags, stations: stationsOf(s), repairs: s.repairs || (s.repairs = []),
+    p: {vents: L.vents, rate: L.rate, dur: L.dur, fluid: L.fluid, heat: L.heat, quake: L.quake, quakes: L.quakes, bombs: L.bombs, surge: false, cool: 0.018}};
+}
+function weakestSide(L) {
+  const has = slot => L.forts.some(f => f.type === 'wall' && f.slot === slot);
+  return !has(2) ? 'N' : ((!has(1) || !has(3)) ? 'W' : 'N');
+}
+function destroyConfig(s) {
+  const L = DESTROY_LEVELS[s.level], u = s.up, vents = ['A'];
+  if (u.fissure) vents.push(weakestSide(L));
+  return {seed: 2000 + s.level * 23, citySeed: 900 + s.level * 7, radius: L.radius,
+    vaults: Array.from({length: L.vaults}, () => ({bunker: !!L.bunkers})),
+    forts: L.forts.map(f => Object.assign({hpFrac: 1}, f)), channels: L.channels || 0, flags: L.flags || {}, ironMelt: u.hot >= 3,
+    stations: L.fire ? [{tier: L.fire, trucks: 2 * L.fire}] : [],
+    p: {vents, rate: 1.2 * (1 + 0.5 * u.chamber), dur: 30, fluid: 1 + 0.3 * u.flow, heat: 1 + 0.4 * u.hot, quake: u.quake, quakes: u.quake ? 2 : 0,
+      bombs: 4 * u.vent, surge: !!u.surge, cool: 0.018 * (1 - 0.1 * u.flow)}};
+}
+// Space Help stock: saves from the random-meteor version kept s.up.space; each purchase there is worth 2 meteors
+function meteorStock(s) {
+  if (s.up && s.up.space) { s.meteors = (s.meteors || 0) + 2 * s.up.space; delete s.up.space; }
+  if (s.meteors == null) s.meteors = 0;
+  return s.meteors;
+}
+function configFor(s) { return s.mode === 'defend' ? defendConfig(s) : destroyConfig(s); }
+function valueOf(r, noStone) { return RES.reduce((a, k) => a + (noStone && k === 'stone' ? 0 : (r[k] || 0) * VALUE[k]), 0); }
+function splitVaults(res, n) {
+  const out = Array.from({length: n}, () => ({money: 0, stone: 0, iron: 0, obsidian: 0}));
+  RES.forEach(k => { const v = Math.max(0, Math.floor(res[k])), base = Math.floor(v / n); out.forEach((o, i) => { o[k] = base + (i === 0 ? v - base * n : 0); }); });
+  return out;
+}
+function settle(s, W, split) {
+  const t = tally(W), rep = {mode: s.mode, level: s.level, t};
+  if (s.mode === 'defend') {
+    const L = DEFEND_LEVELS[s.level];
+    const lost = {money: 0, stone: 0, iron: 0, obsidian: 0};
+    t.vaultsLost.forEach(vi => RES.forEach(k => { lost[k] += split[vi][k]; }));
+    RES.forEach(k => { s.res[k] = Math.max(0, s.res[k] - lost[k]); });
+    const trib = {money: 0, stone: 0, iron: 0, obsidian: 0};
+    if (L.tribute) { const m = t.share * (t.vaultsLost.length ? 1 : 1.2); RES.forEach(k => { trib[k] = Math.round(L.tribute[k] * m); }); }
+    RES.forEach(k => { s.res[k] += trib[k]; });
+    s.res.obsidian += t.obsidian;
+    s.forts = t.segs.filter(x => x.frac > 0.001).map(x => Object.assign({}, x.src, {hpFrac: Math.round(x.frac * 100) / 100}));
+    t.vaultsLost.forEach(vi => { if (s.vaults[vi]) s.vaults[vi].bunker = false; });
+    stationsOf(s).forEach((st, k) => { st.trucks = Math.max(0, st.trucks - (t.trucksLostBy[k] || 0)); });
+    (s.repairs || []).forEach((st, k) => { st.trucks = Math.max(0, st.trucks - (t.rLostBy[k] || 0)); });
+    Object.assign(rep, {lost, trib, harvest: t.obsidian, noVaultLost: !t.vaultsLost.length});
+  } else {
+    const L = DESTROY_LEVELS[s.level];
+    // every vault leaks its share in proportion to its damage; a destroyed vault pays all of it
+    const dmg = t.vaultDamage.reduce((a, d) => a + d, 0);
+    const loot = {money: Math.round(L.loot.money / L.vaults * dmg), stone: 0, iron: Math.round(L.loot.iron / L.vaults * dmg), obsidian: Math.round(L.loot.obsidian / L.vaults * dmg)};
+    // salvage: money from every building, iron from workshops, towers and the town hall
+    const salvage = {money: 5 * t.destroyedNonVault, stone: 0, iron: 4 * t.deadWorkshops + 3 * t.deadTowers + 10 * t.deadHall, obsidian: 5 * t.deadHall};
+    // obsidian from your own cooled lava: 1 per 5 cells
+    const lavaObs = Math.floor(t.rockCells / 5);
+    RES.forEach(k => { s.res[k] += loot[k] + salvage[k]; });
+    s.res.obsidian += lavaObs;
+    const gain = {money: loot.money + salvage.money, iron: loot.iron + salvage.iron, obsidian: loot.obsidian + salvage.obsidian + lavaObs};
+    s.score += valueOf(gain, true);
+    Object.assign(rep, {loot, salvage, lavaObs, vaultCount: L.vaults, vaultDmg: dmg});
+  }
+  s.history.push({level: s.level, share: Math.round(t.share * 100)});
+  s.level++;
+  if (s.level >= 5) { s.done = true; if (s.mode === 'defend') s.score = Math.round(valueOf(s.res)); }
+  return rep;
+}
+// ==SIM END==
+
+// ================= SHOP =================
+const cnt = (s, type) => s.forts.filter(f => f.type === type).length;
+const freeSlot = (s, type) => { for (let i = 0; i < 4; i++) if (!s.forts.some(f => f.type === type && f.slot === i)) return i; return 0; };
+const flagItem = (id, name, cost, desc) => ({id, name, cost, desc, have: s => s.flags[id] ? 1 : 0, max: () => 1, buy: s => { s.flags[id] = true; }});
+const DEF_ITEMS = [
+  {id: 'berm', name: 'Earthen Berm', cost: {stone: 30, money: 20}, desc: 'Low barrier, 100 HP. Lava crossing it slows 20%.', have: s => cnt(s, 'berm'), max: () => 4, buy: s => s.forts.push({type: 'berm', slot: freeSlot(s, 'berm'), hpFrac: 1})},
+  {id: 'wall', name: 'Stone Wall', cost: {stone: 80, money: 40}, desc: 'Blocks lava up to wall height. 300 HP.', have: s => cnt(s, 'wall'), max: () => 4, buy: s => s.forts.push({type: 'wall', slot: freeSlot(s, 'wall'), hpFrac: 1})},
+  {id: 'iron', name: 'Iron Banding', cost: {iron: 40, money: 50}, desc: 'Upgrades a stone wall to 600 HP.', have: s => s.forts.filter(f => f.type === 'wall' && f.iron).length, max: s => cnt(s, 'wall'), needs: 'Build a stone wall first', buy: s => { s.forts.find(f => f.type === 'wall' && !f.iron).iron = true; }},
+  {id: 'channel', name: 'Diversion Channel', cost: {stone: 60, iron: 20, money: 60}, desc: 'A trench that carries part of the flow off the map.', have: s => s.channels, max: () => 2, buy: s => { s.channels++; }},
+  flagItem('cisterns', 'Cooling Cisterns', {iron: 40, money: 100}, 'Lava touching a wall cools twice as fast.'),
+  flagItem('roofs', 'Ash Roofs', {iron: 30, money: 60}, 'Halves rock-bomb damage to buildings (not vaults).'),
+  flagItem('footings', 'Quake Footings', {iron: 50, obsidian: 20, money: 80}, 'Halves earthquake damage to every building.'),
+  {id: 'bunker', name: 'Vault Bunker', cost: {stone: 60, iron: 30, money: 50}, desc: 'One vault gets 4× HP. Lost if that vault falls.', have: s => s.vaults.filter(v => v.bunker).length, max: s => s.vaults.length, buy: s => { s.vaults.find(v => !v.bunker).bunker = true; }},
+  {id: 'vault', name: 'Extra Vault', cost: {stone: 50, money: 50}, desc: 'Another vault deeper in the city, so one loss costs less.', have: s => s.vaults.length - 2, max: () => 2, buy: s => s.vaults.push({bunker: false})},
+  {id: 'obsidian', name: 'Obsidian Facing', cost: {obsidian: 40, money: 60}, desc: 'A wall becomes immune to heat; only lava pressure hurts it.', have: s => s.forts.filter(f => f.type === 'wall' && f.obsidian).length, max: s => cnt(s, 'wall'), needs: 'Build a stone wall first', buy: s => { s.forts.find(f => f.type === 'wall' && !f.obsidian).obsidian = true; }},
+  Object.assign(flagItem('concrete', 'Super Concrete', {stone: 100, iron: 60, obsidian: 30, money: 250}, 'All city buildings and vaults get 3× strength. Permanent.'), {special: true})
+];
+const DES_ITEMS = [
+  {id: 'hot', name: 'Hotter Lava', tiers: [{obsidian: 20, money: 100}, {obsidian: 40, money: 200}, {obsidian: 80, money: 400}], desc: '+40% heat damage per tier. Tier 3 melts iron banding.'},
+  {id: 'flow', name: 'Better Flow', tiers: [{iron: 20, money: 80}, {iron: 40, money: 160}, {iron: 80, money: 320}], desc: '+30% flow speed and reach per tier; lava stays hot longer.'},
+  {id: 'quake', name: 'Bigger Earthquake', tiers: [{iron: 30, money: 100}, {iron: 60, money: 200}, {iron: 120, money: 400}], desc: '+1 magnitude. Two quakes hit every building, walls or not.'},
+  {id: 'chamber', name: 'Bigger Magma Chamber', tiers: [{stone: 200, money: 120}, {stone: 400, money: 240}, {stone: 800, money: 480}], desc: '+50% lava per tier.'},
+  {id: 'vent', name: 'Wider Vent', tiers: [{stone: 300, iron: 20}, {stone: 600, iron: 40}, {stone: 1200, iron: 80}], desc: '+4 rock bombs per tier. Stone is the ammunition.'},
+  {id: 'surge', name: 'Pyroclastic Surge', tiers: [{obsidian: 30, money: 150}], desc: 'A ground-hugging blast at the start. Tall walls block most of it.'},
+  {id: 'fissure', name: 'Flank Fissure', tiers: [{obsidian: 50, money: 250}], desc: 'Opens a second vent on the city’s weakest side.'}
+];
+const FORT_PRICE = {berm: {stone: 30, money: 20}, wall: {stone: 80, money: 40}};
+function fortPrice(f) {
+  const p = Object.assign({}, FORT_PRICE[f.type]);
+  const addC = c => RES.forEach(k => { if (c[k]) p[k] = (p[k] || 0) + c[k]; });
+  if (f.iron) addC({iron: 40, money: 50});
+  if (f.obsidian) addC({obsidian: 40, money: 60});
+  return p;
+}
+function repairCost(s) {
+  const c = {};
+  s.forts.forEach(f => {
+    if (f.hpFrac >= 1) return;
+    const p = fortPrice(f);
+    RES.forEach(k => { if (p[k]) c[k] = (c[k] || 0) + p[k] * 0.5 * (1 - f.hpFrac); });
+  });
+  RES.forEach(k => { if (c[k]) c[k] = Math.ceil(c[k]); });
+  return c;
+}
+const freeStone = (s, k) => s.mode === 'destroy' && k === 'stone';
+const canAfford = (s, c) => RES.every(k => !c[k] || freeStone(s, k) || s.res[k] >= c[k]);
+const pay = (s, c) => RES.forEach(k => { if (c[k] && !freeStone(s, k)) s.res[k] -= c[k]; });
+
+// ================= SOUND =================
+const Snd = {
+  ctx: null, master: null, noise: null, rum: null, muted: false,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.7; this.master.connect(c.destination);
+    const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = b;
+  },
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.7; },
+  nz(dur, type, freq, q, vol, t0) {
+    const c = this.ctx; if (!c) return;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(), t = c.currentTime + (t0 || 0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  },
+  tone(freq, dur, type, vol, glide, t0) {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + (t0 || 0);
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  },
+  click() { this.tone(1400, 0.04, 'square', 0.04); },
+  coin() { this.tone(988, 0.08, 'square', 0.05); this.tone(1319, 0.16, 'square', 0.05, null, 0.07); },
+  crunch() { this.nz(0.35, 'bandpass', 420 + Math.random() * 200, 0.8, 0.3); this.tone(110, 0.3, 'sine', 0.18, 40); },
+  hiss() { this.nz(0.7, 'highpass', 3200, 0.6, 0.07); },
+  ratchet() { for (let k = 0; k < 4; k++) this.tone(1800 + k * 120, 0.03, 'square', 0.025, null, k * 0.06); },
+  whoosh() { this.nz(1.4, 'bandpass', 700, 0.6, 0.18); this.tone(900, 1.4, 'sawtooth', 0.03, 120); },
+  clunk() { this.tone(140, 0.18, 'square', 0.05, 70); },
+  siren() { this.tone(960, 0.2, 'triangle', 0.025); this.tone(720, 0.2, 'triangle', 0.025, null, 0.2); this.tone(960, 0.2, 'triangle', 0.02, null, 0.4); },
+  crackle() { this.nz(0.03, 'highpass', 2500 + Math.random() * 2500, 1, 0.05); },
+  boom() { this.nz(0.7, 'lowpass', 260, 0.7, 0.5); this.tone(70, 0.6, 'sine', 0.3, 30); },
+  clang(up) {
+    [523, 659, 1046].forEach(f => this.tone(f * (1 + Math.random() * 0.01), 0.9, 'triangle', 0.07));
+    this.tone(up ? 440 : 660, 0.6, 'sawtooth', 0.05, up ? 880 : 220, 0.15);
+  },
+  quake() { this.nz(1.6, 'lowpass', 120, 0.5, 0.6); this.tone(45, 1.4, 'sine', 0.35, 30); },
+  rumbleStart() {
+    const c = this.ctx; if (!c || this.rum) return;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 70;
+    const g = c.createGain(); g.gain.value = 0;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start();
+    this.rum = {s, f, g};
+  },
+  rumbleLevel(v) { if (!this.rum) return; const t = this.ctx.currentTime; this.rum.g.gain.setTargetAtTime(v, t, 0.25); this.rum.f.frequency.setTargetAtTime(60 + v * 160, t, 0.4); },
+  rumbleStop() {
+    if (!this.rum) return;
+    const r = this.rum; this.rum = null;
+    r.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
+    setTimeout(() => { try { r.s.stop(); } catch (e) { /* already stopped */ } }, 1500);
+  }
+};
+
+// ================= STATE / SAVE =================
+const KEY = 'volcanoSiege.v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+function loadSave() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return Object.assign({defend: null, destroy: null, snap: {}, muted: false}, s); } catch (e) { /* storage unavailable */ }
+  return {defend: null, destroy: null, snap: {}, muted: false};
+}
+let save = loadSave();
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } }
+Snd.muted = !!save.muted;
+
+let aiming = false, tapStart = null;
+let state = null, phase = 'title', W = null, split = null, report = null;
+let cam = {x: 0, y: 0, z: 1}, follow = true, speed = 1, acc = 0;
+const particles = [];
+
+// ================= RENDER =================
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const TW = 16, TH = 8, ZH = 10, CS = 1.5;
+let DPR = 1, tc = document.createElement('canvas'), tctx = tc.getContext('2d'), tcBox = null, lastTerrain = 0;
+const P = (x, y, z) => [(x - y) * TW, (x + y) * TH - z * ZH];
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
+}
+window.addEventListener('resize', () => { resize(); if (phase !== 'erupt') fitCamera(); });
+
+const rgb = (c, m) => `rgb(${Math.max(0, Math.min(255, c[0] * m)) | 0},${Math.max(0, Math.min(255, c[1] * m)) | 0},${Math.max(0, Math.min(255, c[2] * m)) | 0})`;
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function quad(c, a, b, d, e, fill, seam) {
+  c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.closePath();
+  c.fillStyle = fill; c.fill();
+  if (seam) { c.strokeStyle = fill; c.lineWidth = 0.6; c.stroke(); }
+}
+// ---------- procedural textures ----------
+function makeTex(size, nPts, seed, shader) {
+  const r = mulberry(seed), pts = [];
+  for (let k = 0; k < nPts; k++) pts.push([r() * size, r() * size, r()]);
+  const cnv = document.createElement('canvas'); cnv.width = cnv.height = size;
+  const g = cnv.getContext('2d'), img = g.createImageData(size, size), d = img.data;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let d1 = 1e9, d2 = 1e9, s1 = 0;
+    for (const pt of pts) {
+      let dx = Math.abs(x - pt[0]), dy = Math.abs(y - pt[1]);
+      if (dx > size / 2) dx = size - dx;
+      if (dy > size / 2) dy = size - dy;
+      const dd = dx * dx + dy * dy;
+      if (dd < d1) { d2 = d1; d1 = dd; s1 = pt[2]; } else if (dd < d2) d2 = dd;
+    }
+    const col = shader(Math.sqrt(d2) - Math.sqrt(d1), s1, hash(x * 0.37, y * 0.41));
+    const o = (y * size + x) * 4;
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = col[3];
+  }
+  g.putImageData(img, 0, 0);
+  return cnv;
+}
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// crust plates: opaque dark plates, transparent cracks (wide when hot, thin when cool)
+const CRUST = [8, 4.6, 2.2].map((w, k) => ctx.createPattern(makeTex(256, 64, 77 + k, (e, s, n) => {
+  const m = 0.78 + 0.3 * s + 0.12 * n;
+  return [42 * m, 30 * m, 28 * m, 255 * smooth(w - 1.2, w + 0.8, e)];
+}), 'repeat'));
+// cooled rock: grey-black plates with darker seams
+const ROCKTEX = makeTex(256, 64, 91, (e, s, n) => {
+  const m = 0.8 + 0.35 * s + 0.15 * n, seam = 1 - smooth(0.8, 4, e);
+  return [62 * m * (1 - 0.55 * seam), 54 * m * (1 - 0.55 * seam), 52 * m * (1 - 0.55 * seam), 255];
+});
+// molten streaks: periodic sine field so the tile repeats seamlessly
+const MOLTEN = (() => {
+  const size = 256, cnv = document.createElement('canvas'); cnv.width = cnv.height = size;
+  const g = cnv.getContext('2d'), img = g.createImageData(size, size), d = img.data;
+  const waves = [[1, 2, 0.3], [3, -1, 1.7], [-2, 3, 4.1], [5, 1, 2.2], [1, -4, 5.3]];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let v = 0;
+    waves.forEach(([a, b, ph], k) => { v += Math.sin(2 * Math.PI * (a * x + b * y) / size + ph) / (k + 1); });
+    const s = smooth(0.35, 1.1, v), o = (y * size + x) * 4;
+    d[o] = 255; d[o + 1] = 236; d[o + 2] = 150; d[o + 3] = 200 * s;
+  }
+  g.putImageData(img, 0, 0);
+  return ctx.createPattern(cnv, 'repeat');
+})();
+const GLOW = (() => {
+  const cnv = document.createElement('canvas'); cnv.width = cnv.height = 64;
+  const g = cnv.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,150,50,0.9)'); rg.addColorStop(0.45, 'rgba(255,90,20,0.35)'); rg.addColorStop(1, 'rgba(255,60,10,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+  return cnv;
+})();
+// texture space: 32 texture px per grid cell, laid on the iso ground plane
+function patAt(pat, du, dv) {
+  pat.setTransform(new DOMMatrix([TW / 64, TH / 64, -TW / 64, TH / 64, (du - dv) * TW / 64, (du + dv) * TH / 64]));
+  return pat;
+}
+
+// ---------- terrain ----------
+function tileColor(i, x, y, z) {
+  const n = hash(x, y) * 0.12 + 0.94;
+  let col;
+  if (W.rock[i]) col = mix([44, 38, 38], [70, 58, 56], hash(y, x));
+  else if (W.trench[i]) col = [92, 78, 62];
+  else if (Math.hypot(x - CX, y - CY) < W.cfg.radius + 0.8) col = [176, 158, 124];
+  else {
+    const dA = Math.hypot(x - VENTS.A.x, y - VENTS.A.y);
+    col = mix([104, 128, 70], [132, 116, 82], Math.min(1, Math.max(0, (z - 2) / 3.5)));
+    if (dA < 9) col = mix(col, [86, 72, 64], 1 - dA / 9);
+  }
+  const hl = x > 0 ? W.h[i - 1] : z, hr = x < N - 1 ? W.h[i + 1] : z, hu = y > 0 ? W.h[i - N] : z, hd = y < N - 1 ? W.h[i + N] : z;
+  const light = Math.max(0.72, Math.min(1.2, 1 + 0.1 * ((hl - hr) + 0.5 * (hu - hd))));
+  return rgb(col, n * light);
+}
+let rockPat = null;
+function buildTerrainCache() {
+  const h = W.h;
+  let base = Infinity, minY = Infinity;
+  for (let i = 0; i < N * N; i++) base = Math.min(base, h[i]);
+  base -= 0.8;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) minY = Math.min(minY, (x + y) * TH - h[I(x, y)] * ZH);
+  const box = {x: -N * TW - 4, y: minY - 8, w: 2 * N * TW + 8, h: 2 * N * TH - base * ZH - minY + 16, base};
+  if (!tcBox || tcBox.w !== box.w || Math.abs(tcBox.h - box.h) > 0.5 || Math.abs(tcBox.y - box.y) > 0.5) {
+    tc.width = Math.ceil(box.w * CS); tc.height = Math.ceil(box.h * CS);
+  }
+  tcBox = box;
+  const c = tctx;
+  if (!rockPat) rockPat = patAt(c.createPattern(ROCKTEX, 'repeat'), 0, 0);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, tc.width, tc.height);
+  c.setTransform(CS, 0, 0, CS, -box.x * CS, -box.y * CS);
+  for (let s = 0; s <= 2 * (N - 1); s++) {
+    for (let x = Math.max(0, s - N + 1); x <= Math.min(N - 1, s); x++) {
+      const y = s - x, i = I(x, y), z = h[i];
+      const zr = x + 1 < N ? h[i + 1] : base, zl = y + 1 < N ? h[i + N] : base;
+      const col = tileColor(i, x, y, z);
+      if (zr < z) quad(c, P(x + 1, y, z), P(x + 1, y + 1, z), P(x + 1, y + 1, zr), P(x + 1, y, zr), shadeStr(col, 0.7), true);
+      if (zl < z) quad(c, P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, zl), P(x, y + 1, zl), shadeStr(col, 0.52), true);
+      quad(c, P(x, y, z), P(x + 1, y, z), P(x + 1, y + 1, z), P(x, y + 1, z), col, true);
+      if (W.rock[i]) { c.globalAlpha = 0.85; c.fillStyle = rockPat; c.fill(); c.globalAlpha = 1; }
+    }
+  }
+  W.terrainDirty = false;
+}
+function shadeStr(str, m) { const v = str.match(/\d+/g).map(Number); return rgb(v, m); }
+function drawBox(c, x0, y0, x1, y1, z0, z1, top, left, right) {
+  quad(c, P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0), right);
+  quad(c, P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), left);
+  quad(c, P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), top);
+}
+
+// ---------- building sprites ----------
+const SS = 4, SOX = 24, SOY = 40, SW = 48, SH = 56;
+const PAL = {
+  house: {walls: [[228, 214, 184], [220, 196, 150], [216, 190, 178]], roofs: [[178, 74, 56], [130, 84, 60], [92, 98, 116]]},
+  workshop: {walls: [[178, 142, 104], [162, 152, 138], [150, 120, 92]], roofs: [[96, 96, 110], [122, 90, 70], [84, 92, 100]]},
+  tower: {walls: [[198, 190, 176], [186, 180, 172], [206, 198, 182]], roofs: [[150, 146, 140], [140, 136, 132], [156, 150, 144]]},
+  hall: {walls: [[238, 228, 206], [232, 222, 200], [240, 230, 210]], roofs: [[214, 166, 60], [214, 166, 60], [214, 166, 60]]},
+  repair: {walls: [[92, 108, 128], [88, 104, 124], [96, 112, 132]], roofs: [[64, 66, 72], [64, 66, 72], [64, 66, 72]]},
+  fire: {walls: [[172, 62, 48], [164, 58, 44], [178, 66, 50]], roofs: [[72, 72, 80], [72, 72, 80], [72, 72, 80]]},
+  vault: {walls: [[118, 136, 156], [118, 136, 156], [118, 136, 156]], roofs: [[70, 78, 92], [70, 78, 92], [70, 78, 92]]}
+};
+const SPR = new Map();
+function poly(c, pts, fill) {
+  c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
+  c.fillStyle = fill; c.fill();
+}
+// window/door on the +x face (right) or +y face (left)
+function faceX(c, xf, ya, yb, za, zb, fill) { quad(c, P(xf, ya, za), P(xf, yb, za), P(xf, yb, zb), P(xf, ya, zb), fill); }
+function faceY(c, yf, xa, xb, za, zb, fill) { quad(c, P(xa, yf, za), P(xb, yf, za), P(xb, yf, zb), P(xa, yf, zb), fill); }
+function shadow(c, x0, y0, x1, y1, ox, oy, a) {
+  poly(c, [P(x0 + ox, y0 + oy, 0), P(x1 + ox, y0 + oy, 0), P(x1 + ox, y1 + oy, 0), P(x0 + ox, y1 + oy, 0)], `rgba(0,0,0,${a})`);
+}
+function crack(c, pts) {
+  c.strokeStyle = 'rgba(30,22,18,0.85)'; c.lineWidth = 0.35; c.beginPath();
+  pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke();
+}
+function gable(c, x0, y0, x1, y1, z, rise, alongX, roof, wall, dmg) {
+  const ov = 0.06;
+  if (alongX) {
+    const ym = (y0 + y1) / 2, X0 = x0 - ov, X1 = x1 + ov, Y0 = y0 - ov, Y1 = y1 + ov;
+    poly(c, [P(X0, Y0, z), P(X1, Y0, z), P(X1, ym, z + rise), P(X0, ym, z + rise)], rgb(roof, 1.05));
+    poly(c, [P(x1, y0, z), P(x1, ym, z + rise), P(x1, y1, z)], rgb(wall, 0.8));
+    poly(c, [P(X0, ym, z + rise), P(X1, ym, z + rise), P(X1, Y1, z), P(X0, Y1, z)], rgb(roof, 0.74));
+    if (dmg) poly(c, [P(x0 + 0.1, ym + 0.04, z + rise * 0.8), P(x0 + 0.32, ym + 0.02, z + rise * 0.85), P(x0 + 0.26, Y1 - 0.06, z + 0.04), P(x0 + 0.08, Y1 - 0.1, z + 0.06)], '#2a1f1a');
+  } else {
+    const xm = (x0 + x1) / 2, X0 = x0 - ov, X1 = x1 + ov, Y0 = y0 - ov, Y1 = y1 + ov;
+    poly(c, [P(X0, Y0, z), P(xm, Y0, z + rise), P(xm, Y1, z + rise), P(X0, Y1, z)], rgb(roof, 1.0));
+    poly(c, [P(x0, y1, z), P(xm, y1, z + rise), P(x1, y1, z)], rgb(wall, 0.62));
+    poly(c, [P(xm, Y0, z + rise), P(X1, Y0, z), P(X1, Y1, z), P(xm, Y1, z + rise)], rgb(roof, 0.82));
+    if (dmg) poly(c, [P(xm + 0.04, y0 + 0.06, z + rise * 0.8), P(X1 - 0.06, y0 + 0.1, z + 0.05), P(X1 - 0.08, y0 + 0.34, z + 0.04), P(xm + 0.03, y0 + 0.3, z + rise * 0.85)], '#2a1f1a');
+  }
+}
+function drawRubble(c, wall, roof, seed, big) {
+  const r = mulberry(seed);
+  poly(c, [P(-0.42, -0.42, 0), P(0.42, -0.42, 0), P(0.42, 0.42, 0), P(-0.42, 0.42, 0)], 'rgba(40,32,28,0.55)');
+  const parts = [];
+  for (let k = 0; k < (big ? 11 : 8); k++) parts.push([(r() - 0.5) * 0.62, (r() - 0.5) * 0.62, 0.08 + r() * 0.14, 0.04 + r() * (big ? 0.3 : 0.18), r() < 0.35 ? roof : wall]);
+  parts.sort((a, b) => a[0] + a[1] - b[0] - b[1]);
+  for (const [x, y, s, hgt, col] of parts) {
+    const m = 0.55 + r() * 0.35;
+    drawBox(c, x - s / 2, y - s / 2, x + s / 2, y + s / 2, 0, hgt, rgb(col, m), rgb(col, m * 0.6), rgb(col, m * 0.8));
+  }
+}
+function makeSprite(type, v, conc, state, scorched, bunker) {
+  const cnv = document.createElement('canvas'); cnv.width = SW * SS; cnv.height = SH * SS;
+  const c = cnv.getContext('2d');
+  c.setTransform(SS, 0, 0, SS, SOX * SS, SOY * SS);
+  const pal = PAL[type];
+  let wall = pal.walls[v], roof = pal.roofs[v];
+  if (conc) wall = mix(wall, [170, 172, 176], 0.65);
+  const dmg = state === 'damaged';
+  if (dmg) wall = rgb(wall, 1) && mix(wall, [90, 80, 72], 0.25);
+  const lit = [255, 204, 120], glass = dmg ? [40, 34, 30] : (v === 2 ? [70, 84, 104] : lit);
+  const win = rgb(glass, dmg ? 1 : 0.95);
+  if (state === 'rubble') { drawRubble(c, wall, roof, 1000 + v * 37 + type.length * 7, type === 'tower' || type === 'hall'); }
+  else if (type === 'house') {
+    const r = 0.29 * (v === 1 ? 1.08 : 1), wz = 0.48, alongX = v !== 1;
+    shadow(c, -r, -r, r, r, 0.24, 0.12, 0.3);
+    drawBox(c, -r, -r, r, r, 0, wz, rgb(wall, 1), rgb(wall, 0.62), rgb(wall, 0.82));
+    faceX(c, r + 0.001, -0.14, 0.04, 0.2, 0.36, win);
+    faceY(c, r + 0.001, -0.18, -0.03, 0, 0.3, rgb([92, 62, 44], 0.9));
+    faceY(c, r + 0.001, 0.05, 0.19, 0.2, 0.36, win);
+    gable(c, -r, -r, r, r, wz, 0.34, alongX, roof, wall, dmg);
+    if (dmg) { crack(c, [P(r, -0.2, 0.45), P(r, -0.1, 0.3), P(r, -0.16, 0.18), P(r, -0.05, 0.05)]); }
+  } else if (type === 'workshop') {
+    const rx = 0.38, ry = 0.3, wz = 0.55;
+    shadow(c, -rx, -ry, rx, ry, 0.26, 0.12, 0.3);
+    drawBox(c, -rx, -ry, rx, ry, 0, wz, rgb(wall, 1), rgb(wall, 0.62), rgb(wall, 0.82));
+    faceY(c, ry + 0.001, -0.22, 0.12, 0, 0.38, rgb([58, 44, 36], 1));
+    faceY(c, ry + 0.001, -0.2, 0.1, 0.02, 0.36, rgb([96, 72, 52], 0.85));
+    faceX(c, rx + 0.001, -0.18, -0.04, 0.26, 0.4, win); faceX(c, rx + 0.001, 0.04, 0.18, 0.26, 0.4, win);
+    gable(c, -rx, -ry, rx, ry, wz, 0.18, true, roof, wall, dmg);
+    if (!dmg) drawBox(c, 0.12, -0.2, 0.24, -0.08, wz, wz + 0.5, '#2c2622', rgb([120, 96, 80], 0.6), rgb([120, 96, 80], 0.8));
+    else crack(c, [P(rx, 0.2, 0.5), P(rx, 0.1, 0.32), P(rx, 0.18, 0.16)]);
+  } else if (type === 'tower') {
+    const r = 0.22, wz = dmg ? 1.25 : 1.75;
+    shadow(c, -r, -r, r, r, 0.55, 0.22, 0.26);
+    drawBox(c, -r, -r, r, r, 0, wz, rgb(roof, 0.95), rgb(wall, 0.62), rgb(wall, 0.82));
+    for (const z of [0.55, 1.05, 1.45]) {
+      if (z + 0.18 > wz) continue;
+      faceX(c, r + 0.001, -0.03, 0.03, z, z + 0.18, rgb([40, 36, 34], 1));
+      faceY(c, r + 0.001, -0.03, 0.03, z, z + 0.18, z > 1.2 && !dmg ? win : rgb([40, 36, 34], 1));
+    }
+    if (!dmg) {
+      const m = 0.09, hz = 0.14;
+      for (const [x, y] of [[-r, -r], [r - m, -r], [-r, r - m], [r - m, r - m]]) drawBox(c, x, y, x + m, y + m, wz, wz + hz, rgb(wall, 1.02), rgb(wall, 0.6), rgb(wall, 0.8));
+    } else {
+      poly(c, [P(-r, -r, wz), P(r, -r, wz + 0.1), P(r, 0, wz - 0.06), P(r, r, wz + 0.12), P(-r, r, wz - 0.05)], '#3a302a');
+      crack(c, [P(r, -0.1, wz), P(r, 0.02, wz - 0.3), P(r, -0.06, wz - 0.55)]);
+    }
+  } else if (type === 'hall') {
+    const r = 0.45, wz = 0.72;
+    shadow(c, -r, -r, r, r, 0.3, 0.14, 0.3);
+    drawBox(c, -r, -r, r, r, 0, wz, rgb(wall, 0.92), rgb(wall, 0.62), rgb(wall, 0.82));
+    faceY(c, r + 0.001, -0.34, 0.34, 0, 0.56, rgb([70, 58, 46], 0.9));
+    for (const x of [-0.3, -0.14, 0.02, 0.18]) faceY(c, r + 0.002, x, x + 0.08, 0, 0.56, rgb(wall, dmg ? 0.6 : 0.95));
+    faceX(c, r + 0.001, -0.3, -0.12, 0.3, 0.5, win); faceX(c, r + 0.001, 0.08, 0.26, 0.3, 0.5, win);
+    drawBox(c, -r - 0.02, -r - 0.02, r + 0.02, r + 0.02, wz, wz + 0.06, rgb(wall, 1.05), rgb(wall, 0.65), rgb(wall, 0.85));
+    const p = P(0, 0, wz + 0.06), rx = 0.26 * TW * 1.414, ry = rx * 0.5;
+    if (!dmg) {
+      const g = c.createRadialGradient(p[0] - rx * 0.35, p[1] - rx * 0.6, 0.5, p[0], p[1] - rx * 0.3, rx * 1.2);
+      g.addColorStop(0, rgb(roof, 1.35)); g.addColorStop(0.5, rgb(roof, 1)); g.addColorStop(1, rgb(roof, 0.55));
+      c.beginPath(); c.ellipse(p[0], p[1], rx, ry, 0, 0, Math.PI); c.ellipse(p[0], p[1], rx, rx * 0.95, 0, Math.PI, 2 * Math.PI); c.closePath();
+      c.fillStyle = g; c.fill();
+      c.fillStyle = rgb(roof, 1.1); c.fillRect(p[0] - 0.6, p[1] - rx * 0.95 - 2.4, 1.2, 2.4);
+    } else {
+      c.beginPath(); c.ellipse(p[0], p[1], rx, ry, 0, 0, 2 * Math.PI); c.fillStyle = '#3a2e24'; c.fill();
+      c.beginPath(); c.moveTo(p[0] - rx, p[1]); c.lineTo(p[0] - rx * 0.5, p[1] - rx * 0.5); c.lineTo(p[0] - rx * 0.1, p[1] - rx * 0.2); c.lineTo(p[0] + rx * 0.3, p[1] - rx * 0.6); c.lineTo(p[0] + rx, p[1]); c.closePath();
+      c.fillStyle = rgb(roof, 0.6); c.fill();
+    }
+  } else if (type === 'repair') {
+    const rx = 0.4, ry = 0.32, wz = 0.55;
+    shadow(c, -rx, -ry, rx, ry, 0.28, 0.12, 0.3);
+    drawBox(c, -rx, -ry, rx, ry, 0, wz, rgb(roof, 1), rgb(wall, 0.62), rgb(wall, 0.82));
+    faceY(c, ry + 0.001, -0.26, 0.14, 0, 0.4, rgb([60, 62, 66], 1));
+    for (let k = 0; k < 6; k++) faceY(c, ry + 0.002, -0.26 + k * 0.067, -0.26 + k * 0.067 + 0.033, 0.43, 0.5, k % 2 ? '#20201e' : '#f2c230');
+    faceX(c, rx + 0.001, -0.14, 0.06, 0.26, 0.42, win);
+    poly(c, [P(-rx, -ry, wz), P(rx, -ry, wz), P(rx, ry, wz), P(-rx, ry, wz)], rgb(roof, 1));
+    if (!dmg) {
+      drawBox(c, 0.2, -0.24, 0.26, -0.18, wz, wz + 0.7, '#f2c230', '#a8861e', '#d0a628');
+      const a = P(0.23, -0.21, wz + 0.7), b = P(-0.25, -0.21, wz + 0.66);
+      c.strokeStyle = '#f2c230'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+      c.strokeStyle = '#30302c'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[0], b[1] + 3.5); c.stroke();
+    } else crack(c, [P(rx, 0.18, 0.5), P(rx, 0.06, 0.3), P(rx, 0.14, 0.1)]);
+  } else if (type === 'fire') {
+    const rx = 0.4, ry = 0.34, wz = 0.62;
+    shadow(c, -rx, -ry, rx, ry, 0.28, 0.12, 0.3);
+    drawBox(c, -0.36, -0.32, -0.12, -0.08, 0, dmg ? 0.8 : 1.2, rgb(roof, 1), rgb(wall, 0.6), rgb(wall, 0.8));
+    drawBox(c, -rx, -ry, rx, ry, 0, wz, rgb(roof, 1), rgb(wall, 0.62), rgb(wall, 0.82));
+    for (const x0 of [-0.3, 0.04]) {
+      faceY(c, ry + 0.001, x0, x0 + 0.26, 0, 0.42, rgb([226, 220, 210], dmg ? 0.5 : 0.95));
+      for (const z of [0.1, 0.2, 0.3]) faceY(c, ry + 0.002, x0, x0 + 0.26, z, z + 0.012, 'rgba(60,50,44,0.6)');
+    }
+    faceX(c, rx + 0.001, -0.12, 0.08, 0.3, 0.46, win);
+    poly(c, [P(-rx, -ry, wz), P(rx, -ry, wz), P(rx, ry, wz), P(-rx, ry, wz)], rgb(roof, 1));
+    faceY(c, ry + 0.002, -0.34, 0.34, 0.5, 0.58, rgb([240, 236, 228], dmg ? 0.5 : 1));
+    if (dmg) crack(c, [P(rx, 0.2, 0.55), P(rx, 0.08, 0.35), P(rx, 0.16, 0.12)]);
+  } else if (type === 'vault') {
+    const base = bunker ? 0.26 : 0, r = 0.35, wz = base + 0.62;
+    shadow(c, -0.46, -0.46, 0.46, 0.46, 0.22, 0.1, 0.32);
+    if (bunker) drawBox(c, -0.46, -0.46, 0.46, 0.46, 0, base, rgb([96, 98, 104], 1.05), rgb([96, 98, 104], 0.6), rgb([96, 98, 104], 0.8));
+    const steel = dmg ? mix(wall, [60, 56, 54], 0.35) : wall;
+    drawBox(c, -r, -r, r, r, base, wz, rgb(roof, 1), rgb(steel, 0.62), rgb(steel, 0.85));
+    const gold = rgb([228, 182, 60], dmg ? 0.7 : 1);
+    faceX(c, r + 0.001, -r, r, base + 0.36, base + 0.44, gold);
+    faceY(c, r + 0.001, -r, r, base + 0.36, base + 0.44, rgb([228, 182, 60], dmg ? 0.5 : 0.75));
+    const ring = (rad, fill) => { const pts = []; for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; pts.push(P(Math.cos(a) * rad, r + 0.002, base + 0.24 + Math.sin(a) * rad)); } poly(c, pts, fill); };
+    ring(0.16, gold); ring(0.12, rgb(steel, 0.45)); ring(0.03, gold);
+    for (const z of [base + 0.1, base + 0.54]) for (const x of [-0.28, 0.28]) { const q = P(x, r + 0.003, z); c.fillStyle = 'rgba(30,34,40,0.8)'; c.fillRect(q[0] - 0.4, q[1] - 0.4, 0.8, 0.8); }
+    poly(c, [P(-r, -r, wz), P(r, -r, wz), P(r, r, wz), P(-r, r, wz)], rgb(roof, 1));
+    poly(c, [P(-0.16, -0.16, wz), P(0.16, -0.16, wz), P(0.16, 0.16, wz), P(-0.16, 0.16, wz)], rgb([228, 182, 60], dmg ? 0.5 : 0.8));
+    if (dmg) crack(c, [P(r, -0.25, wz), P(r, -0.12, wz - 0.25), P(r, -0.2, base + 0.1)]);
+  }
+  if (scorched) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    const g = c.createLinearGradient(0, SOY * SS + 6 * SS, 0, 0);
+    g.addColorStop(0, 'rgba(18,10,8,0.82)'); g.addColorStop(0.6, 'rgba(18,10,8,0.5)'); g.addColorStop(1, 'rgba(18,10,8,0.25)');
+    c.fillStyle = g; c.fillRect(0, 0, cnv.width, cnv.height);
+    c.globalCompositeOperation = 'source-over';
+  }
+  return cnv;
+}
+function sprite(type, v, conc, state, scorched, bunker) {
+  const key = `${type}|${v}|${conc ? 1 : 0}|${state}|${scorched ? 1 : 0}|${bunker ? 1 : 0}`;
+  let s = SPR.get(key);
+  if (!s) { s = makeSprite(type, v, conc, state, scorched, bunker); SPR.set(key, s); }
+  return s;
+}
+function drawBuilding(c, b, now) {
+  const p = P(b.x + 0.5, b.y + 0.5, W.h[b.i]);
+  const v = (hash(b.x + 3, b.y + 7) * 3) | 0, conc = !!W.flags.concrete && b.type !== 'vault';
+  if (b.hp <= 0) {
+    c.drawImage(sprite(b.type, v, conc, 'rubble', b.scorched, b.bunker), p[0] - SOX, p[1] - SOY, SW, SH);
+    const el = b.fallAt ? now - b.fallAt : 1e9;
+    if (el < 700) {
+      const f = el / 700;
+      c.save();
+      c.beginPath(); c.rect(p[0] - SOX, p[1] - SOY, SW, SOY + 6); c.clip();
+      c.globalAlpha = 1 - f * 0.6;
+      c.drawImage(sprite(b.type, v, conc, 'damaged', b.scorched, b.bunker), p[0] - SOX, p[1] - SOY + f * f * 26, SW, SH);
+      c.restore();
+    }
+    return;
+  }
+  const st = b.hp / b.max < 0.5 ? 'damaged' : 'intact';
+  c.drawImage(sprite(b.type, v, conc, st, b.scorched, b.bunker), p[0] - SOX, p[1] - SOY, SW, SH);
+}
+function drawWallCell(c, i) {
+  const s = W.segs[W.segOf[i]], x = i % N, y = (i / N) | 0, z0 = W.h[i];
+  if (s.hp <= 0) { drawBox(c, x + 0.12, y + 0.12, x + 0.88, y + 0.88, z0, z0 + 0.15, '#6b6058', '#4a423c', '#58504a'); return; }
+  const frac = s.hp / s.max, m = 0.65 + 0.35 * frac;
+  let base = s.type === 'berm' ? [130, 104, 70] : [150, 146, 140];
+  if (s.obsidian) base = [52, 40, 70];
+  const z1 = z0 + s.height;
+  drawBox(c, x + 0.04, y + 0.04, x + 0.96, y + 0.96, z0, z1, rgb(base, 1.08 * m), rgb(base, 0.6 * m), rgb(base, 0.8 * m));
+  if (s.iron) {
+    c.strokeStyle = s.obsidian ? '#8a9bb0' : '#5f7690'; c.lineWidth = 1.2;
+    const zb = z0 + s.height * 0.55, a = P(x + 0.04, y + 0.96, zb), b = P(x + 0.96, y + 0.96, zb), d = P(x + 0.96, y + 0.04, zb);
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.stroke();
+  }
+}
+
+
+// ---------- fire trucks ----------
+let lastSiren = -1e9;
+const now0 = () => performance.now();
+function truckPos(tk) {
+  const f = tk.travel > 0 ? Math.min(1, (W.t - tk.tStart) / tk.travel) : 1;
+  const x = tk.fx + (tk.x - tk.fx) * f, y = tk.fy + (tk.y - tk.fy) * f;
+  const atStation = f >= 1 && tk.cell === tk.home.i;
+  return {x, y, moving: f < 1, show: tk.lost || !atStation, f};
+}
+function drawTruck(c, tk) {
+  const q = truckPos(tk), cx = q.x + 0.5, cy = q.y + 0.5;
+  const gi = I(Math.round(q.x), Math.round(q.y)), z0 = W.h[Math.max(0, Math.min(N * N - 1, gi))];
+  const along = Math.abs(tk.x - tk.fx) >= Math.abs(tk.y - tk.fy), hx = along ? 0.2 : 0.12, hy = along ? 0.12 : 0.2;
+  if (tk.lost) { drawBox(c, cx - hx, cy - hy, cx + hx, cy + hy, z0, z0 + 0.12, '#2a2220', '#1a1412', '#221a18'); return; }
+  poly(c, [P(cx - hx + 0.1, cy - hy + 0.06, z0), P(cx + hx + 0.1, cy - hy + 0.06, z0), P(cx + hx + 0.1, cy + hy + 0.06, z0), P(cx - hx + 0.1, cy + hy + 0.06, z0)], 'rgba(0,0,0,0.3)');
+  const rep = tk.kind === 'repair';
+  if (rep) drawBox(c, cx - hx, cy - hy, cx + hx, cy + hy, z0, z0 + 0.17, '#f2c230', '#a8861e', '#d0a628');
+  else drawBox(c, cx - hx, cy - hy, cx + hx, cy + hy, z0, z0 + 0.17, '#e8463a', '#a3241c', '#c9302a');
+  const cab = along ? [cx + hx - 0.1, cy - hy, cx + hx, cy + hy] : [cx - hx, cy + hy - 0.1, cx + hx, cy + hy];
+  drawBox(c, cab[0], cab[1], cab[2], cab[3], z0 + 0.17, z0 + 0.25, '#f0ece4', '#b8b2a8', '#d8d2c8');
+  const a = P(cx - hx * 0.8, cy - hy * 0.8, z0 + 0.19), b = P(cx + hx * 0.4, cy + hy * 0.4, z0 + 0.19);
+  c.strokeStyle = '#d8d8d8'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+  if (q.moving || (tk.job && !tk.job.done)) {
+    const l = P(cx, cy, z0 + 0.3), on = Math.floor(performance.now() / 160) % 2;
+    c.fillStyle = rep ? (on ? '#ffb020' : '#7a5200') : (on ? '#4aa3ff' : '#ff4040'); c.beginPath(); c.arc(l[0], l[1], 0.9, 0, 7); c.fill();
+  }
+}
+function weldFx(dt) {
+  for (const tk of (W.rtrucks || [])) {
+    const j = tk.job;
+    if (tk.lost || !j || j.done || W.t < tk.tStart + tk.travel || Math.random() > dt * 10) continue;
+    const at = j.ft ? {x: j.ft.x, y: j.ft.y, z: W.h[j.ft.cell] + 0.15} : {x: j.b.x, y: j.b.y, z: W.h[j.b.i] + 0.35};
+    spawn(at.x + 0.5, at.y + 0.5, at.z, 2, 'weld');
+  }
+}
+function sprayFx(dt) {
+  for (const tk of (W.trucks || [])) {
+    const j = tk.job;
+    if (tk.lost || !j || j.done || W.t < tk.tStart + tk.travel || Math.random() > dt * 18) continue;
+    const tc = j.kind === 'cool' ? j.cells[(Math.random() * j.cells.length) | 0] : j.b.i;
+    const a = P(tk.x + 0.5, tk.y + 0.5, W.h[tk.cell] + 0.3), b = P(tc % N + 0.5, ((tc / N) | 0) + 0.5, W.h[tc] + (j.kind === 'cool' ? 0.2 : 0.7));
+    particles.push({x: a[0], y: a[1], vx: (b[0] - a[0]) / 0.35, vy: (b[1] - a[1]) / 0.35 - 14, g: 80, r: 1.0, life: 0.35, max: 0.35, col: 'rgba(170,214,255,A)', a: 0.9, grow: 0.8});
+    if (Math.random() < 0.35) spawn(tc % N + 0.5, ((tc / N) | 0) + 0.5, W.h[tc] + 0.2, 1, 'steam');
+  }
+}
+
+// ---------- lava ----------
+const CZ = new Float32Array((N + 1) * (N + 1));
+let lavaHot = [], lavaSteam = [];
+const LT = 0.006;
+function lavaCorners() {
+  const M = N + 1, {L, h, wh} = W;
+  for (let cy = 0; cy <= N; cy++) for (let cx = 0; cx <= N; cx++) {
+    let sum = 0, n = 0;
+    for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+      const x = cx + dx, y = cy + dy;
+      if (x < 0 || y < 0 || x >= N || y >= N) continue;
+      const i = y * N + x;
+      sum += L[i] > LT ? h[i] + wh[i] + L[i] : h[i];
+      n++;
+    }
+    CZ[cy * M + cx] = sum / n;
+  }
+}
+function lavaColor(t) {
+  const T = Math.min(1, t);
+  if (T > 0.82) return rgb(mix([255, 150, 40], [255, 236, 140], (T - 0.82) / 0.18), 1);
+  if (T > 0.6) return rgb(mix([226, 64, 22], [255, 150, 40], (T - 0.6) / 0.22), 1);
+  if (T > 0.4) return rgb(mix([150, 30, 18], [226, 64, 22], (T - 0.4) / 0.2), 1);
+  return rgb(mix([70, 24, 20], [150, 30, 18], Math.max(0, (T - 0.22) / 0.18)), 1);
+}
+function drawLava(c, i, now) {
+  const x = i % N, y = (i / N) | 0, M = N + 1, T = W.T[i];
+  const g = W.h[i] + W.wh[i];
+  const z00 = CZ[y * M + x], z10 = CZ[y * M + x + 1], z11 = CZ[(y + 1) * M + x + 1], z01 = CZ[(y + 1) * M + x];
+  const a = P(x, y, z00), b = P(x + 1, y, z10), d = P(x + 1, y + 1, z11), e = P(x, y + 1, z01);
+  const flick = 0.04 * Math.sin(now * 0.004 + x * 1.7 + y * 2.3);
+  const col = lavaColor(T + flick);
+  if (x + 1 >= N || W.L[i + 1] <= LT) quad(c, b, d, P(x + 1, y + 1, g), P(x + 1, y, g), shadeStr(col, 0.55));
+  if (y + 1 >= N || W.L[i + N] <= LT) quad(c, e, d, P(x + 1, y + 1, g), P(x, y + 1, g), shadeStr(col, 0.42));
+  quad(c, a, b, d, e, col, true);
+  c.lineWidth = 0.6;
+  if (T > 0.55) { c.globalAlpha = Math.min(1, (T - 0.55) * 2.5) * 0.75; c.fillStyle = c.strokeStyle = MOLTEN; c.fill(); c.stroke(); }
+  const crust = smooth(0.86, 0.68, T);
+  if (crust > 0.02) { c.globalAlpha = crust; c.fillStyle = c.strokeStyle = T > 0.6 ? CRUST[0] : T > 0.42 ? CRUST[1] : CRUST[2]; c.fill(); c.stroke(); }
+  c.globalAlpha = 1;
+}
+
+// ---------- frame ----------
+function render(now) {
+  const c = ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, cv.height);
+  g.addColorStop(0, '#2a1d17'); g.addColorStop(1, '#120e0b');
+  c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
+  if (!W) return;
+  if (W.terrainDirty && (phase !== 'erupt' || now - lastTerrain > 350)) { buildTerrainCache(); lastTerrain = now; }
+  const z = cam.z * DPR;
+  let shx = 0, shy = 0;
+  if (W.shake > 0) { shx = (Math.random() - 0.5) * W.shake * 14 * DPR; shy = (Math.random() - 0.5) * W.shake * 10 * DPR; }
+  c.setTransform(z, 0, 0, z, cv.width / 2 - cam.x * z + shx, cv.height / 2 - cam.y * z + shy);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(tc, tcBox.x, tcBox.y, tc.width / CS, tc.height / CS);
+  // texture placement for this frame: crust fixed to the ground plane, molten streaks drift downhill
+  CRUST.forEach(p => patAt(p, 0, 0));
+  const drift = now / 1000 * 14;
+  patAt(MOLTEN, drift, drift);
+  lavaCorners();
+  const items = [], hot = [], steam = [];
+  for (let i = 0; i < N * N; i++) {
+    const x = i % N, y = (i / N) | 0;
+    if (W.L[i] > LT) {
+      items.push([x + y + 0.05, 0, i]);
+      if (W.L[i] > 0.03) {
+        if (W.T[i] > 0.78) hot.push(i);
+        if (W.T[i] > 0.3 && (W.wallNb[i] >= 0 || W.trench[i] || W.sink[i])) steam.push(i);
+      }
+    }
+    if (W.segOf[i] >= 0) items.push([x + y + 0.1, 1, i]);
+  }
+  lavaHot = hot; lavaSteam = steam;
+  for (const b of W.buildings) items.push([b.x + b.y + 0.2, 2, b]);
+  for (const tk of (W.trucks || []).concat(W.rtrucks || [])) { const q = truckPos(tk); if (q.show) items.push([q.x + q.y + 0.25, 3, tk]); }
+  items.sort((a, b) => a[0] - b[0]);
+  for (const it of items) {
+    if (it[1] === 0) drawLava(c, it[2], now);
+    else if (it[1] === 1) drawWallCell(c, it[2]);
+    else if (it[1] === 2) drawBuilding(c, it[2], now);
+    else drawTruck(c, it[2]);
+  }
+  // lava light: additive glow that also tints nearby ground and buildings
+  c.globalCompositeOperation = 'lighter';
+  const dense = items.length > 900;
+  for (const it of items) {
+    if (it[1] !== 0) continue;
+    const i = it[2], T = W.T[i], x = i % N, y = (i / N) | 0;
+    if (T < 0.42 || W.L[i] < 0.02 || (dense && (x + y) % 2)) continue;
+    const p = P(x + 0.5, y + 0.5, W.h[i] + W.wh[i] + W.L[i]), s = 30 + 14 * T;
+    c.globalAlpha = Math.min(0.5, (T - 0.42) * 0.55 * (dense ? 2 : 1) * Math.min(1, W.L[i] * 6 + 0.3));
+    c.drawImage(GLOW, p[0] - s / 2, p[1] - s * 0.3, s, s * 0.6);
+  }
+  if (phase === 'erupt' && W.t < W.p.dur) {
+    for (const v of W.vents) {
+      const p = P(v.x + 0.5, v.y + 0.5, W.h[I(v.x, v.y)] + 0.6);
+      c.globalAlpha = 0.8 + 0.2 * Math.sin(now * 0.01);
+      c.drawImage(GLOW, p[0] - 34, p[1] - 30, 68, 50);
+    }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  // bombs
+  if (phase === 'erupt') {
+    for (const bm of W.bombs) {
+      if (W.t < bm.t0 || W.t >= bm.tf) continue;
+      for (let k = 0; k < 4; k++) {
+        const f = Math.max(0, (W.t - bm.t0) / (bm.tf - bm.t0) - k * 0.025);
+        const x = bm.sx + 0.5 + (bm.tx - bm.sx) * f, y = bm.sy + 0.5 + (bm.ty - bm.sy) * f;
+        const zz = W.h[I(bm.sx, bm.sy)] + 1 + (W.h[I(bm.tx, bm.ty)] - W.h[I(bm.sx, bm.sy)] - 1) * f + 16 * Math.sin(Math.PI * f);
+        const p = P(x, y, zz);
+        c.fillStyle = k ? `rgba(255,140,40,${0.5 - k * 0.12})` : '#ffcf6a';
+        c.beginPath(); c.arc(p[0], p[1], k ? 2.4 - k * 0.4 : 2.8, 0, 7); c.fill();
+      }
+    }
+    for (const mt of W.meteors) {
+    if (!mt.hit) {
+      const tp = P(mt.tx + 0.5, mt.ty + 0.5, W.h[I(mt.tx, mt.ty)]), pulse = 1 + 0.15 * Math.sin(now * 0.02);
+      c.strokeStyle = 'rgba(255,90,60,0.9)'; c.lineWidth = 1.2;
+      c.beginPath(); c.ellipse(tp[0], tp[1], 20 * pulse, 10 * pulse, 0, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(tp[0] - 26, tp[1]); c.lineTo(tp[0] + 26, tp[1]); c.moveTo(tp[0], tp[1] - 13); c.lineTo(tp[0], tp[1] + 13); c.stroke();
+    }
+    if (!mt.hit && W.t >= mt.t0) {
+      const f = (W.t - mt.t0) / (mt.tf - mt.t0), gz = W.h[I(mt.tx, mt.ty)];
+      c.globalCompositeOperation = 'lighter';
+      for (let k = 22; k >= 0; k--) {
+        const g = Math.max(0, f - k * 0.011), x = mt.tx + 0.5 + (1 - g) * 9, y = mt.ty + 0.5 - (1 - g) * 14, z = gz + (1 - g) * 70;
+        const p = P(x, y, z), fade = 1 - k / 23;
+        c.fillStyle = k ? `rgba(255,${120 + 80 * fade | 0},60,${0.45 * fade})` : '#fff4d0';
+        c.beginPath(); c.arc(p[0], p[1], k ? 1 + 3 * fade : 4, 0, 7); c.fill();
+      }
+      const hp = P(mt.tx + 0.5 + (1 - f) * 9, mt.ty + 0.5 - (1 - f) * 14, gz + (1 - f) * 70);
+      c.drawImage(GLOW, hp[0] - 18, hp[1] - 18, 36, 36);
+      c.globalCompositeOperation = 'source-over';
+    }
+    if (mt.hit && W.t - mt.tf < 0.5) {
+      const p = P(mt.tx + 0.5, mt.ty + 0.5, W.h[I(mt.tx, mt.ty)]), r = 10 + (W.t - mt.tf) * 90;
+      c.fillStyle = `rgba(255,230,170,${0.7 * (1 - (W.t - mt.tf) / 0.5)})`;
+      c.beginPath(); c.ellipse(p[0], p[1], r, r * 0.55, 0, 0, 7); c.fill();
+    }
+    }
+    if (aiming) {
+      // targeting overlay: the allowed area glows, everything else stays as is
+      c.globalAlpha = 0.34 + 0.1 * Math.sin(now * 0.006);
+      for (let y = CY - 11; y <= CY + 11; y++) for (let x = CX - 11; x <= CX + 11; x++) {
+        if (!meteorTarget(x, y)) continue;
+        const z = W.h[I(x, y)] + W.wh[I(x, y)] + 0.05;
+        quad(c, P(x, y, z), P(x + 1, y, z), P(x + 1, y + 1, z), P(x, y + 1, z), '#ff6a3a');
+      }
+      c.globalAlpha = 1;
+    }
+    if (W.p.surge && W.t > 0.6 && W.t < 4.5) {
+      const f = (W.t - 0.6) / 3.9, a = P(VENTS.A.x + 0.5, VENTS.A.y + 0.5, W.h[I(VENTS.A.x, VENTS.A.y)]);
+      const b = P(CX + 0.5, CY + 0.5, W.h[I(CX, CY)]);
+      const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      c.fillStyle = `rgba(150,140,132,${0.55 * (1 - f)})`;
+      c.beginPath(); c.ellipse(p[0], p[1], 30 + 90 * f, 14 + 40 * f, 0, 0, 7); c.fill();
+    }
+  }
+  // particles: normal, then additive (embers, flames, sparks)
+  for (const pass of [false, true]) {
+    if (pass) c.globalCompositeOperation = 'lighter';
+    for (const pt of particles) {
+      if (!!pt.add !== pass) continue;
+      const al = Math.max(0, pt.life / pt.max) * pt.a, r = Math.max(0.2, pt.r);
+      if (pt.soft) { c.globalAlpha = al; c.drawImage(softSprite(pt.col), pt.x - r * 1.8, pt.y - r * 1.8, r * 3.6, r * 3.6); c.globalAlpha = 1; continue; }
+      c.fillStyle = pt.col.replace('A', al.toFixed(3));
+      c.beginPath(); c.arc(pt.x, pt.y, r, 0, 7); c.fill();
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+const SOFT = new Map();
+function softSprite(col) {
+  let s = SOFT.get(col);
+  if (!s) {
+    s = document.createElement('canvas'); s.width = s.height = 32;
+    const g = s.getContext('2d'), rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    rg.addColorStop(0, col.replace('A', '1')); rg.addColorStop(0.5, col.replace('A', '0.45')); rg.addColorStop(1, col.replace('A', '0'));
+    g.fillStyle = rg; g.fillRect(0, 0, 32, 32); SOFT.set(col, s);
+  }
+  return s;
+}
+const PK = {
+  smoke: {sp: [2, 6], up: [-10, -24], g: -4, r: [2.5, 5], life: 2.5, col: 'rgba(110,102,98,A)', a: 0.6, grow: 2.5, soft: true},
+  dust: {sp: [20, 60], up: [-30, -30], g: 90, r: [1, 2.5], life: 0.8, col: 'rgba(170,150,130,A)', a: 1, grow: 0},
+  spark: {sp: [20, 60], up: [-30, -30], g: 90, r: [1, 2.5], life: 0.8, col: 'rgba(255,170,60,A)', a: 1, grow: 0, add: true},
+  ember: {sp: [1, 6], up: [-22, -44], g: 26, r: [0.5, 1.1], life: 1.4, col: 'rgba(255,186,90,A)', a: 1, grow: 0, add: true},
+  steam: {sp: [1, 4], up: [-10, -20], g: -3, r: [1.5, 3], life: 2.2, col: 'rgba(236,232,228,A)', a: 0.35, grow: 3, soft: true},
+  weld: {sp: [10, 30], up: [-10, -20], g: 120, r: [0.4, 0.8], life: 0.35, col: 'rgba(255,240,170,A)', a: 1, grow: 0, add: true},
+  flame: {sp: [1, 4], up: [-16, -28], g: -8, r: [1.3, 2.4], life: 0.6, col: 'rgba(255,128,36,A)', a: 0.9, grow: -1.8, add: true}
+};
+function spawn(x, y, z, n, kind) {
+  const p = P(x, y, z), k = PK[kind], rnd = (a) => a[0] + Math.random() * (a[1] - a[0]);
+  for (let q = 0; q < n; q++) {
+    const ang = Math.random() * Math.PI * 2, sp = rnd(k.sp);
+    particles.push({x: p[0] + (Math.random() - 0.5) * 6, y: p[1] + (Math.random() - 0.5) * 3, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * 0.5 + rnd(k.up),
+      g: k.g, r: rnd(k.r), life: k.life * (0.7 + Math.random() * 0.6), max: k.life * 1.3, col: k.col, a: k.a, grow: k.grow, add: k.add, soft: k.soft});
+  }
+  if (particles.length > 700) particles.splice(0, particles.length - 700);
+}
+function updateParticles(dt) {
+  for (let k = particles.length - 1; k >= 0; k--) {
+    const p = particles[k];
+    p.life -= dt; if (p.life <= 0) { particles.splice(k, 1); continue; }
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.grow * dt;
+  }
+}
+// ambient effects while erupting: embers off hot lava, steam where lava meets walls or channels,
+// flames on buildings the lava is touching, smoke over fresh rubble
+function ambient(dt, now) {
+  const roll = rate => { let n = 0, r = rate * dt; while (r > 1) { n++; r--; } if (Math.random() < r) n++; return n; };
+  for (let k = roll(Math.min(22, lavaHot.length * 0.05)); k > 0; k--) {
+    const i = lavaHot[(Math.random() * lavaHot.length) | 0];
+    spawn(i % N + 0.5, ((i / N) | 0) + 0.5, W.h[i] + W.wh[i] + W.L[i], 1, 'ember');
+  }
+  for (let k = roll(Math.min(14, lavaSteam.length * 0.6)); k > 0; k--) {
+    const i = lavaSteam[(Math.random() * lavaSteam.length) | 0];
+    spawn(i % N + 0.5, ((i / N) | 0) + 0.5, W.h[i] + W.wh[i] + W.L[i], 1, 'steam');
+  }
+  for (const b of W.buildings) {
+    if (b.hp > 0 && b.burning) { if (Math.random() < dt * 5) spawn(b.x + 0.5, b.y + 0.5, W.h[b.i] + 0.5, 1, 'flame'); }
+    else if (b.hp <= 0 && b.fallAt && now - b.fallAt < 3500 && Math.random() < dt * 3) spawn(b.x + 0.5, b.y + 0.5, W.h[b.i] + 0.3, 1, 'smoke');
+  }
+}
+
+// ================= CAMERA / INPUT =================
+function viewRect() {
+  const top = $('hud').offsetHeight;
+  let bottom = innerHeight;
+  if (phase === 'shop' || phase === 'brief') bottom = innerHeight - (($('sheet').classList.contains('mini')) ? 64 : $('sheet').offsetHeight);
+  if (phase === 'erupt' || phase === 'results') bottom = innerHeight - 60;
+  return {x: 0, y: top, w: innerWidth, h: Math.max(120, bottom - top)};
+}
+function interestBounds() {
+  const pts = [];
+  for (const k of Object.keys(VENTS)) if (k === 'A' || W.vents.includes(VENTS[k])) { const v = VENTS[k]; pts.push(P(v.x + 0.5, v.y + 0.5, W.h[I(v.x, v.y)] + 1)); }
+  for (const [dx, dy] of [[-10, -10], [10, 10], [-10, 10], [10, -10]]) pts.push(P(CX + dx, CY + dy, W.h[I(CX + Math.sign(dx) * 9, CY + Math.sign(dy) * 9)]));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  return {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)};
+}
+function fitCamera() {
+  if (!W) return;
+  const r = viewRect(), b = interestBounds();
+  cam.z = Math.max(0.4, Math.min(3, Math.min(r.w / (b.x1 - b.x0 + 30), r.h / (b.y1 - b.y0 + 30))));
+  const bx = (b.x0 + b.x1) / 2, by = (b.y0 + b.y1) / 2;
+  cam.x = bx - (r.x + r.w / 2 - innerWidth / 2) / cam.z;
+  cam.y = by - (r.y + r.h / 2 - innerHeight / 2) / cam.z;
+}
+const ptrs = new Map();
+let pinch = null;
+cv.addEventListener('pointerdown', e => {
+  Snd.init();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  tapStart = ptrs.size === 1 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null;
+  if (phase === 'erupt') setFollow(false);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z}; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId), cur = {x: e.clientX, y: e.clientY};
+  ptrs.set(e.pointerId, cur);
+  if (ptrs.size === 1) { cam.x -= (cur.x - prev.x) / cam.z; cam.y -= (cur.y - prev.y) / cam.z; }
+  else if (ptrs.size === 2 && pinch) {
+    const [a, b] = [...ptrs.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const wx = cam.x + (mx - innerWidth / 2) / cam.z, wy = cam.y + (my - innerHeight / 2) / cam.z;
+    cam.z = Math.max(0.4, Math.min(4, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    cam.x = wx - (mx - innerWidth / 2) / cam.z; cam.y = wy - (my - innerHeight / 2) / cam.z;
+    cam.x -= (cur.x - prev.x) / 2 / cam.z; cam.y -= (cur.y - prev.y) / 2 / cam.z;
+  }
+});
+const endPtr = e => {
+  if (e.type === 'pointerup' && aiming && tapStart && ptrs.size === 1 && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10) aimAt(e.clientX, e.clientY);
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  tapStart = null;
+};
+// screen point -> grid cell: the cell whose top face is nearest the tap, so hills and walls pick correctly
+function cellAt(sx, sy) {
+  const wx = cam.x + (sx - innerWidth / 2) / cam.z, wy = cam.y + (sy - innerHeight / 2) / cam.z;
+  let best = null, bd = 1e9;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = I(x, y), p = P(x + 0.5, y + 0.5, W.h[i] + W.wh[i]);
+    const dx = (wx - p[0]) / TW, dy = (wy - p[1]) / TH;
+    if (Math.abs(dx) + Math.abs(dy) > 1.05) continue;
+    const d = Math.abs(dx) + Math.abs(dy) - (x + y) * 1e-4;
+    if (d < bd) { bd = d; best = [x, y]; }
+  }
+  return best;
+}
+function aimAt(sx, sy) {
+  if (phase !== 'erupt' || !W || W.done) { setAiming(false); return; }
+  const c = cellAt(sx, sy);
+  if (!c || !meteorTarget(c[0], c[1])) { Snd.clunk(); return; }
+  if (meteorStock(state) <= 0) { setAiming(false); return; }
+  if (launchMeteor(W, c[0], c[1])) { state.meteors--; Snd.whoosh(); }
+  setAiming(false);
+}
+function setAiming(v) {
+  aiming = v && phase === 'erupt' && meteorStock(state) > 0;
+  $('aimBar').classList.toggle('hide', !aiming);
+  if (aiming) {
+    // frame the target area so a tap can pick a single building
+    setFollow(false);
+    const R = METEOR_RANGE + 0.5, r = viewRect(), pts = [[-R, 0], [R, 0], [0, -R], [0, R]].map(([dx, dy]) => P(CX + 0.5 + dx, CY + 0.5 + dy, W.h[I(CX, CY)]));
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    const top = r.y + 70, h = r.h - 70;
+    cam.z = Math.max(0.4, Math.min(4, Math.min(r.w / (Math.max(...xs) - Math.min(...xs) + 20), h / (Math.max(...ys) - Math.min(...ys) + 40))));
+    cam.x = (Math.min(...xs) + Math.max(...xs)) / 2 - (r.x + r.w / 2 - innerWidth / 2) / cam.z;
+    cam.y = (Math.min(...ys) + Math.max(...ys)) / 2 - (top + h / 2 - innerHeight / 2) / cam.z;
+  }
+  updateMeteorBtn();
+}
+function updateMeteorBtn() {
+  const show = phase === 'erupt' && state && state.mode === 'destroy' && meteorStock(state) > 0 && W && !W.done;
+  $('meteorBtn').classList.toggle('hide', !show);
+  $('meteorBtn').classList.toggle('on', aiming);
+  if (show) $('meteorBtn').textContent = (aiming ? 'Aiming\u2026 ' : '\u2604 Meteor \u00d7') + (aiming ? '' : state.meteors);
+}
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const wx = cam.x + (e.clientX - innerWidth / 2) / cam.z, wy = cam.y + (e.clientY - innerHeight / 2) / cam.z;
+  cam.z = Math.max(0.4, Math.min(4, cam.z * Math.exp(-e.deltaY * 0.0015)));
+  cam.x = wx - (e.clientX - innerWidth / 2) / cam.z; cam.y = wy - (e.clientY - innerHeight / 2) / cam.z;
+}, {passive: false});
+
+// ================= UI =================
+const RNAME = {money: 'Money', stone: 'Stone', iron: 'Iron', obsidian: 'Obsidian'};
+const fmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : String(Math.round(n));
+const chip = (k, v, no) => `<span class="chip${no ? ' no' : ''}"><i class="dot d-${k}"></i><span class="cl">${RNAME[k]}</span>${v}</span>`;
+function costChips(c) { return RES.filter(k => c[k]).map(k => chip(k, (k === 'money' ? '$' : '') + fmt(c[k]) + (state && freeStone(state, k) ? ' (free)' : ''), !(freeStone(state, k) || state.res[k] >= c[k]))).join(''); }
+function resLine(r, noStone) { return RES.filter(k => r[k] && !(noStone && k === 'stone')).map(k => chip(k, (k === 'money' ? '$' : '') + fmt(r[k]))).join(' ') || '<span class="chip">none</span>'; }
+function updateHud() {
+  const show = phase !== 'title' && state;
+  $('hud').style.visibility = show ? 'visible' : 'hidden';
+  if (!show) return;
+  const lv = (phase === 'results' && report) ? report.level : Math.min(state.level, 4), names = state.mode === 'defend' ? DEFEND_LEVELS : DESTROY_LEVELS;
+  $('lvl').innerHTML = `<span class="tag">${state.mode === 'defend' ? 'Defend' : 'Destroy'}</span><br>${state.done && phase !== 'results' ? 'Campaign complete' : `${lv + 1}/5 · ${names[lv].name}`}`;
+  $('res').innerHTML = RES.map(k => chip(k, k === 'stone' && state.mode === 'destroy' ? '∞' : (k === 'money' ? '$' : '') + fmt(state.res[k]))).join('');
+  $('muteBtn').innerHTML = Snd.muted ? '&#128263;' : '&#128266;';
+}
+function shopCards() {
+  const s = state, out = [];
+  if (s.mode === 'defend') {
+    const sts = stationsOf(s), trucks = sts.reduce((a, st) => a + st.trucks, 0), canPlace = sts.length < FIRE_CELLS.length;
+    out.push({id: 'fire', name: 'Fire Station', special: true,
+      desc: 'Adds a station with 2 fire trucks. Each truck hardens 2 lava squares into obsidian at a time, or puts out a burning building and heals it 25%. Trucks at the lava front can be lost. Buy as many as you can afford.',
+      cost: {money: 150, iron: 40}, owned: `${sts.length} station${sts.length === 1 ? '' : 's'} \u00b7 ${trucks} trucks`, ok: canPlace && sts.length + (s.repairs || []).length < FIRE_CELLS.length,
+      buy: () => { sts.push({tier: 1, trucks: 2}); }});
+    const small = sts.filter(st => st.tier < 2).length;
+    if (sts.length) out.push({id: 'fire2', name: 'Upgrade a station to 4 trucks', desc: 'Adds 2 trucks to a 2-truck station.',
+      cost: small ? {money: 250, iron: 60} : {}, owned: `${sts.length - small}/${sts.length} upgraded`, ok: small > 0,
+      buy: () => { const st = sts.find(x => x.tier < 2); st.tier = 2; st.trucks += 2; }});
+    const missing = sts.reduce((a, st) => a + 2 * st.tier - st.trucks, 0);
+    if (missing > 0) out.push({id: 'trucks', name: `Replace ${missing} lost fire truck${missing > 1 ? 's' : ''}`, desc: 'Brings every station back to full strength.',
+      cost: {money: 50 * missing, iron: 15 * missing}, owned: '', ok: true, special: true, buy: () => { sts.forEach(st => { st.trucks = 2 * st.tier; }); }});
+    if (!s.repairs) s.repairs = [];
+    const rps = s.repairs, rTrucks = rps.reduce((a, st) => a + st.trucks, 0);
+    out.push({id: 'repairst', name: 'Repair Station', special: true,
+      desc: 'Adds a station with a repair truck. It works on wrecked fire trucks first, then the most damaged building, and succeeds half the time: a fire truck returns to service, a building regains 50% HP (rubble is rebuilt, except vaults). Buy as many as you can afford.',
+      cost: {money: 120, stone: 40, iron: 20}, owned: `${rps.length} station${rps.length === 1 ? '' : 's'} \u00b7 ${rTrucks} trucks`, ok: sts.length + rps.length < FIRE_CELLS.length,
+      buy: () => { rps.push({trucks: 1}); }});
+    const rMissing = rps.reduce((a, st) => a + 1 - st.trucks, 0);
+    if (rMissing > 0) out.push({id: 'rtrucks', name: `Replace ${rMissing} lost repair truck${rMissing > 1 ? 's' : ''}`, desc: 'Brings every repair station back into service.',
+      cost: {money: 40 * rMissing, iron: 10 * rMissing}, owned: '', ok: true, special: true, buy: () => { rps.forEach(st => { st.trucks = 1; }); }});
+    const rc = repairCost(s);
+    if (Object.keys(rc).length) out.push({id: 'repair', name: 'Repair all fortifications', desc: 'Restores every damaged wall and berm to full HP.', cost: rc, owned: '', ok: true, special: true,
+      buy: () => { s.forts.forEach(f => { f.hpFrac = 1; }); }});
+    for (const it of DEF_ITEMS) {
+      const have = it.have(s), max = it.max(s);
+      const locked = it.needs && max === 0;
+      out.push({id: it.id, name: it.name, desc: locked ? it.desc + ' ' + it.needs + '.' : it.desc, cost: it.cost, owned: `${have}/${max}`, ok: have < max, special: it.special, buy: () => it.buy(s)});
+    }
+  } else {
+    const stock = meteorStock(s);
+    out.push({id: 'space', name: 'Space Help', special: true,
+      desc: 'Adds 2 meteors. During an eruption, tap the \u2604 button and then a spot inside the city; the meteor lands there 1.5 s later with twice a rock bomb\u2019s power. Ash roofs halve its damage. Unused meteors carry over. Buy as many as you can afford.',
+      cost: {obsidian: 20, money: 200}, owned: `${stock} in stock`, ok: true, buy: () => { s.meteors = meteorStock(s) + 2; }});
+    for (const it of DES_ITEMS) {
+      const t = s.up[it.id] || 0, max = it.tiers.length, done = t >= max;
+      s.up[it.id] = t;
+      out.push({id: it.id, name: it.name, desc: it.desc, cost: done ? {} : it.tiers[t], owned: max > 1 ? `Tier ${t}/${max}` : (done ? 'Owned' : ''), ok: !done, buy: () => { s.up[it.id]++; }});
+    }
+  }
+  return out;
+}
+function renderShop() {
+  const s = state;
+  $('sheetSub').textContent = s.mode === 'defend'
+    ? `Unspent resources are split across ${s.vaults.length} vaults. A destroyed vault loses its share.`
+    : 'Upgrades are permanent. Stone is unlimited.';
+  const cards = shopCards();
+  $('list').innerHTML = cards.map((c, k) => {
+    const afford = canAfford(s, c.cost), en = c.ok && afford;
+    return `<div class="card${c.special ? ' special' : ''}"><h4>${c.name}<span>${c.owned}</span></h4><p>${c.desc}</p><div class="cost">${c.ok ? costChips(c.cost) : '<span class="chip">Maxed</span>'}</div><button class="buy" data-k="${k}" ${en ? '' : 'disabled'}>${c.ok ? 'Buy' : '✓'}</button></div>`;
+  }).join('');
+  $('list').querySelectorAll('.buy').forEach(btn => btn.addEventListener('click', () => {
+    const c = cards[+btn.dataset.k];
+    if (!c.ok || !canAfford(s, c.cost)) return;
+    Snd.init(); pay(s, c.cost); c.buy(); Snd.coin();
+    save[s.mode] = s; persist();
+    rebuildPreview(); renderShop(); updateHud();
+  }));
+}
+function rebuildPreview() { W = buildWorld(configFor(state)); W.shake = 0; }
+function show(html) { $('box').innerHTML = html; $('modal').classList.remove('hide'); }
+function hideModal() { $('modal').classList.add('hide'); }
+function setPhase(p) {
+  phase = p;
+  if (p !== 'erupt') { aiming = false; const ab = $('aimBar'); if (ab) ab.classList.add('hide'); }
+  $('sheet').classList.toggle('hide', p !== 'shop' && p !== 'brief');
+  $('playbar').classList.toggle('hide', p !== 'erupt');
+  updateHud();
+  updateMeteorBtn();
+}
+
+function titleScreen() {
+  Snd.rumbleStop();
+  setPhase('title'); state = null;
+  if (!W) { W = buildWorld(defendConfig(newDefend())); }
+  fitCamera();
+  const card = (mode, title, blurb) => {
+    const s = save[mode];
+    const cont = s ? (s.done ? `Finished · score ${fmt(s.score)}` : `Level ${s.level + 1}/5`) : '';
+    return `<div class="mode"><b>${title}</b><small>${blurb}</small>${cont ? `<small>Saved: ${cont}</small>` : ''}<div class="acts">${s && !s.done ? `<button class="big" data-a="cont" data-m="${mode}">Continue</button>` : ''}<button class="${s && !s.done ? 'ghost' : 'big'}" data-a="new" data-m="${mode}">New campaign</button></div></div>`;
+  };
+  show(`<p class="logo">Volcano Siege</p><p>Buy upgrades, press Erupt, watch what happens.</p>
+    ${card('defend', 'Defend the city', 'Pay for fortifications. Citizens pay tribute for every building still standing.')}
+    ${card('destroy', 'Destroy the city', 'Upgrade the volcano. Crack open vaults to take what is inside.')}
+    <div class="btns"><button class="ghost" id="tMute">${Snd.muted ? 'Sound: off' : 'Sound: on'}</button></div>`);
+  $('box').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+    Snd.init(); Snd.click();
+    const m = b.dataset.m;
+    if (b.dataset.a === 'new' || !save[m]) { save[m] = m === 'defend' ? newDefend() : newDestroy(); save.snap[m] = clone(save[m]); persist(); }
+    state = save[m];
+    if (!save.snap[m] || save.snap[m].level !== state.level) { save.snap[m] = clone(state); persist(); }
+    brief();
+  }));
+  $('tMute').addEventListener('click', () => { Snd.init(); Snd.setMuted(!Snd.muted); save.muted = Snd.muted; persist(); titleScreen(); });
+}
+function brief() {
+  rebuildPreview();
+  setPhase('brief');
+  $('sheet').classList.add('mini');
+  renderShop();
+  fitCamera();
+  const s = state;
+  if (s.mode === 'defend') {
+    const L = DEFEND_LEVELS[s.level];
+    const trib = L.tribute ? resLine(L.tribute) : 'None — final level';
+    show(`<span class="tag">Defend · Level ${s.level + 1} of 5</span><h2>${L.name}</h2><p>${L.text}</p>
+      <h3>Forecast</h3>
+      <div class="row"><span>Vents</span><span>${L.vents.length}</span></div>
+      <div class="row"><span>Earthquakes</span><span>${L.quakes ? `${L.quakes} × magnitude ${L.quake}` : 'None'}</span></div>
+      <div class="row"><span>Rock bombs</span><span>${L.bombs || 'None'}</span></div>
+      <h3>Full tribute if every building stands</h3><div>${trib}</div><p>Plus 20% if no vault is lost.</p>
+      <div class="btns"><button class="big" id="toShop">Open the shop</button></div>`);
+  } else {
+    const L = DESTROY_LEVELS[s.level];
+    show(`<span class="tag">Destroy · Level ${s.level + 1} of 5</span><h2>${L.name}</h2><p>${L.text}</p>
+      <h3>Inside ${L.vaults} vaults</h3><div>${resLine(L.loot)}</div><p>Vaults pay their share in proportion to damage; destroyed vaults pay all of it. Ruined buildings give $5 salvage; workshops, towers and the town hall also give iron. Every 5 squares of cooled lava give 1 obsidian.</p>
+      <div class="btns"><button class="big" id="toShop">Open the shop</button></div>`);
+  }
+  $('toShop').addEventListener('click', () => { Snd.init(); Snd.click(); hideModal(); setPhase('shop'); $('sheet').classList.remove('mini'); setTimeout(fitCamera, 260); });
+}
+function erupt() {
+  Snd.init(); Snd.click();
+  hideModal();
+  if (state.mode === 'defend') split = splitVaults(state.res, state.vaults.length);
+  W = buildWorld(configFor(state)); W.shake = 0;
+  setPhase('erupt');
+  setFollow(true); speed = 1; $('speedBtn').innerHTML = '1&times;'; acc = 0;
+  fitCamera();
+  Snd.rumbleStart();
+}
+function setFollow(v) { follow = v; $('followBtn').style.display = v ? 'none' : ''; }
+function handleEvents() {
+  for (const e of W.events) {
+    if (e.type === 'building' || e.type === 'vault') {
+      const b = e.b;
+      b.fallAt = performance.now();
+      spawn(b.x + 0.5, b.y + 0.5, W.h[b.i] + 0.5, 10, 'dust');
+      if (e.type === 'vault') { Snd.clang(state.mode === 'destroy'); spawn(b.x + 0.5, b.y + 0.5, W.h[b.i] + 0.6, 14, 'spark'); W.shake = Math.max(W.shake, 0.4); }
+      else Snd.crunch();
+    } else if (e.type === 'wall') {
+      const c = e.seg.cells[(e.seg.cells.length / 2) | 0];
+      if (c != null) spawn(c % N + 0.5, ((c / N) | 0) + 0.5, W.h[c] + 1, 16, 'dust');
+      Snd.boom(); W.shake = Math.max(W.shake, 0.5);
+    } else if (e.type === 'quake') { Snd.quake(); W.shake = Math.max(W.shake, 0.6 + 0.3 * e.mag); }
+    else if (e.type === 'bomb') { const bm = e.bm; spawn(bm.tx + 0.5, bm.ty + 0.5, W.h[I(bm.tx, bm.ty)] + 0.3, 12, 'spark'); Snd.boom(); W.shake = Math.max(W.shake, 0.25); }
+    else if (e.type === 'surge') { Snd.quake(); W.shake = Math.max(W.shake, 0.4); }
+    else if (e.type === 'meteor') { const m = e.mt; spawn(m.tx + 0.5, m.ty + 0.5, W.h[I(m.tx, m.ty)] + 0.3, 28, 'spark'); spawn(m.tx + 0.5, m.ty + 0.5, W.h[I(m.tx, m.ty)] + 0.3, 14, 'dust'); Snd.boom(); Snd.quake(); W.shake = Math.max(W.shake, 1.1); }
+    else if (e.type === 'cool') { for (const c of e.cells) spawn(c % N + 0.5, ((c / N) | 0) + 0.5, W.h[c] + 0.1, 6, 'steam'); Snd.hiss(); }
+    else if (e.type === 'douse') { spawn(e.b.x + 0.5, e.b.y + 0.5, W.h[e.b.i] + 0.6, 6, 'steam'); Snd.hiss(); }
+    else if (e.type === 'dispatch') { if (now0() - lastSiren > 2500) { Snd.siren(); lastSiren = now0(); } }
+    else if (e.type === 'fix') { if (e.ok) { spawn(e.x + 0.5, e.y + 0.5, W.h[e.i] + 0.5, 8, 'weld'); Snd.ratchet(); } else { spawn(e.x + 0.5, e.y + 0.5, W.h[e.i] + 0.3, 3, 'smoke'); Snd.clunk(); } }
+    else if (e.type === 'truckLost') { const tk = e.tk; spawn(tk.x + 0.5, tk.y + 0.5, W.h[tk.cell] + 0.3, 10, 'spark'); Snd.boom(); }
+  }
+  W.events.length = 0;
+}
+function updatePlaybar() {
+  updateMeteorBtn();
+  const alive = W.buildings.filter(b => b.hp > 0).length, total = W.buildings.length;
+  const vaults = W.buildings.filter(b => b.type === 'vault'), vAlive = vaults.filter(b => b.hp > 0).length;
+  $('ptext').innerHTML = `${Math.floor(W.t)}s · standing <b>${alive}/${total}</b> · vaults <b>${vAlive}/${vaults.length}</b>`;
+  $('barFill').style.width = Math.min(100, W.t / Math.max(W.p.dur + 6, 1) * 100) + '%';
+}
+function finish() {
+  Snd.rumbleStop();
+  const s = state;
+  report = settle(s, W, split);
+  save[s.mode] = s; persist();
+  setPhase('results');
+  const t = report.t;
+  const pct = Math.round(t.share * 100);
+  let html;
+  if (s.mode === 'defend') {
+    const lostAny = RES.some(k => report.lost[k]);
+    html = `<span class="tag">Level ${report.level + 1} result</span><h2>${pct}% of the city stands</h2>
+      <div class="row"><span>Buildings standing</span><span>${t.standing}/${t.total}</span></div>
+      <div class="row"><span>Vaults lost</span><span class="${t.vaultsLost.length ? 'bad' : 'good'}">${t.vaultsLost.length}/${split.length}</span></div>
+      ${lostAny ? `<h3 class="bad">Lost with the vaults</h3><div>${resLine(report.lost)}</div>` : ''}
+      <h3>Tribute${report.noVaultLost && DEFEND_LEVELS[report.level].tribute ? ' (+20% bonus)' : ''}</h3><div>${DEFEND_LEVELS[report.level].tribute ? resLine(report.trib) : '<span class="chip">Final level</span>'}</div>
+      <div class="row"><span>Obsidian harvested at the walls</span><span>+${report.harvest}</span></div>
+      <div class="row"><span>Fortifications left</span><span>${s.forts.length}</span></div>
+      ${(s.repairs || []).length ? `<div class="row"><span>Repairs: succeeded / tried</span><span>${t.fixes} / ${t.fixTries}</span></div><div class="row"><span>Repair trucks lost</span><span class="${t.rLost ? 'bad' : 'good'}">${t.rLost}</span></div>` : ''}
+      ${stationsOf(s).length ? `<div class="row"><span>Fire trucks: squares cooled / fires out</span><span>${t.cooledByTrucks} / ${t.healedByTrucks}</span></div><div class="row"><span>Fire trucks lost</span><span class="${t.trucksLost ? 'bad' : 'good'}">${t.trucksLost}</span></div>` : ''}`;
+  } else {
+    html = `<span class="tag">Level ${report.level + 1} result</span><h2>${100 - pct}% of ${DESTROY_LEVELS[report.level].name} destroyed</h2>
+      <div class="row"><span>Buildings destroyed</span><span>${t.total - t.standing}/${t.total}</span></div>
+      <div class="row"><span>Vaults cracked open</span><span class="${t.vaultsLost.length ? 'good' : 'bad'}">${t.vaultsLost.length}/${report.vaultCount}</span></div>
+      <h3>Vault loot (${Math.round(report.vaultDmg / report.vaultCount * 100)}% of vault contents)</h3><div>${resLine(report.loot, true)}</div>
+      <h3>Salvage from buildings</h3><div>${resLine(report.salvage, true)}</div>
+      <div class="row"><span>Obsidian from cooled lava</span><span>+${report.lavaObs}</span></div>
+      ${W.meteors.length || s.meteors ? `<div class="row"><span>Meteors dropped / left</span><span>${W.meteors.length} / ${s.meteors}</span></div>` : ''}
+      ${DESTROY_LEVELS[report.level].fire ? `<div class="row"><span>City fire trucks: squares cooled / lost</span><span>${t.cooledByTrucks} / ${t.trucksLost}</span></div>` : ''}`;
+  }
+  const last = s.done;
+  show(html + `<div class="btns"><button class="ghost" id="retry">Retry level</button><button class="big" id="next">${last ? 'Finish' : 'Next level'}</button></div>`);
+  $('retry').addEventListener('click', () => {
+    Snd.click();
+    state = clone(save.snap[s.mode]); save[s.mode] = state; persist();
+    brief();
+  });
+  $('next').addEventListener('click', () => {
+    Snd.click();
+    if (s.done) return endScreen();
+    save.snap[s.mode] = clone(s); persist();
+    brief();
+  });
+}
+function endScreen() {
+  const s = state;
+  const rows = s.history.map(h => `<div class="row"><span>Level ${h.level + 1}</span><span>${s.mode === 'defend' ? h.share + '% standing' : (100 - h.share) + '% destroyed'}</span></div>`).join('');
+  show(`<span class="tag">Campaign complete</span><h2>Score ${fmt(s.score)}</h2>
+    <p>${s.mode === 'defend' ? 'Value of everything you finished with ($1, stone 0.5, iron 2, obsidian 5 each).' : 'Value of everything you looted ($1, iron 2, obsidian 5 each).'}</p>
+    ${rows}
+    <div class="btns"><button class="ghost" id="toTitle">Title</button><button class="big" id="again">New campaign</button></div>`);
+  $('toTitle').addEventListener('click', () => { Snd.click(); titleScreen(); });
+  $('again').addEventListener('click', () => {
+    Snd.click();
+    save[s.mode] = s.mode === 'defend' ? newDefend() : newDestroy(); save.snap[s.mode] = clone(save[s.mode]); persist();
+    state = save[s.mode]; brief();
+  });
+}
+
+$('eruptBtn').addEventListener('click', erupt);
+$('menuBtn').addEventListener('click', () => { Snd.init(); Snd.click(); if (phase === 'erupt') { Snd.rumbleStop(); } titleScreen(); });
+$('muteBtn').addEventListener('click', () => { Snd.init(); Snd.setMuted(!Snd.muted); save.muted = Snd.muted; persist(); updateHud(); });
+$('grab').parentElement.querySelector('#sheetTitle').addEventListener('click', () => { $('sheet').classList.toggle('mini'); setTimeout(fitCamera, 260); });
+$('followBtn').addEventListener('click', () => setFollow(true));
+$('speedBtn').addEventListener('click', () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('speedBtn').innerHTML = speed + '&times;'; });
+$('meteorBtn').addEventListener('click', () => { Snd.init(); Snd.click(); setAiming(!aiming); });
+$('aimCancel').addEventListener('click', () => { Snd.click(); setAiming(false); });
+$('skipBtn').addEventListener('click', () => { if (phase !== 'erupt') return; runToEnd(W); W.terrainDirty = true; finish(); });
+
+// ================= LOOP =================
+let last = performance.now(), smokeT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (phase === 'erupt' && W) {
+    acc += dt * speed;
+    let n = 0;
+    while (acc >= STEP && n < 12) { step(W, STEP); acc -= STEP; n++; handleEvents(); if (W.done) break; }
+    if (n >= 12) acc = 0;
+    W.shake = Math.max(0, (W.shake || 0) - dt * 1.5);
+    smokeT -= dt;
+    if (W.t < W.p.dur && smokeT <= 0) { smokeT = 0.12; for (const v of W.vents) spawn(v.x + 0.5, v.y + 0.5, W.h[I(v.x, v.y)] + 1, 1, 'smoke'); }
+    ambient(dt, now);
+    sprayFx(dt);
+    weldFx(dt);
+    if (Math.random() < Math.min(0.5, W.lavaCells / 500)) Snd.crackle();
+    Snd.rumbleLevel(W.t < W.p.dur ? 0.25 + Math.min(0.35, W.lavaCells / 900) : Math.max(0, 0.3 - (W.t - W.p.dur) * 0.05));
+    if (follow && W.frontI >= 0) {
+      const fx = W.frontI % N, fy = (W.frontI / N) | 0, tgt = P(fx + 0.5, fy + 0.5, W.h[W.frontI]);
+      const a = P(VENTS.A.x, VENTS.A.y, W.h[I(VENTS.A.x, VENTS.A.y)]);
+      const r = viewRect(), ox = (r.x + r.w / 2 - innerWidth / 2) / cam.z, oy = (r.y + r.h / 2 - innerHeight / 2) / cam.z;
+      const tx = (tgt[0] * 0.7 + a[0] * 0.3) - ox, ty = (tgt[1] * 0.7 + a[1] * 0.3) - oy;
+      const k = Math.min(1, dt * 1.5);
+      cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+    }
+    updatePlaybar();
+    if (W.done) finish();
+  }
+  updateParticles(dt);
+  render(now);
+  requestAnimationFrame(frame);
+}
+resize();
+titleScreen();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Elevator Rush — prototype</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#221436;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}
+  #wrap{position:fixed;inset:0;display:grid;place-items:center;}
+  canvas{display:block;touch-action:none;}
+  #rotate{position:fixed;inset:0;display:none;place-items:center;text-align:center;
+    color:#fff7ea;background:#221436;font-size:20px;font-weight:600;padding:0 32px;line-height:1.5;}
+  @media (orientation:portrait){#rotate{display:grid;} #wrap{display:none;}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="rotate">Turn your phone sideways to play.</div>
+<script>
+(() => {
+'use strict';
+
+// ---------- constants ----------
+const W = 960, H = 540;
+const FLOORS = 5, LOBBY = 2;                  // lobby in the middle: 2 up, 2 down
+const FLOOR_TOP = 76, FLOOR_GAP = 70;
+const floorY = i => FLOOR_TOP + i * FLOOR_GAP;
+const LOBBY_Y = floorY(LOBBY);
+
+const MAX_CARS = 4, SHAFT_W = 76, SHAFT_GAP = 8, SHAFT_X0 = 528;
+const shaftX = i => SHAFT_X0 + i * (SHAFT_W + SHAFT_GAP);
+const carCX  = i => shaftX(i) + SHAFT_W / 2;
+const CAR_W = 66, CAR_H = 48;
+
+const QUEUE_X = 480, SLOT_W = 46;
+const LOBBY_CAP = 9, FLOOR_CAP = 6;
+
+const SEC_PER_FLOOR = 1.5, BOARD_TIME = 0.45, DOOR_TIME = 0.9, UNLOAD_TIME = 0.5;
+const WARN_AT = 5;
+
+const DESTS = [2, 1, -1, -2];                 // + is up
+const COLOR = { 2:'#7ee0c1', 1:'#62b6f0', '-1':'#ffa768', '-2':'#ef5f7a' };
+const INK = '#fff7ea', PLUM = '#2b1b3d', SHADE = '#3d2a54', GOLD = '#f6c667';
+
+const WAVES = [
+  { total:14, interval:3.4, capacity:5, patience:30, cars:2, offShare:0.00, weights:[1,1,1,1] },
+  { total:20, interval:2.9, capacity:5, patience:28, cars:2, offShare:0.25, weights:[1,2,2,1] },
+  { total:28, interval:2.3, capacity:5, patience:26, cars:3, offShare:0.35, weights:[2,1,1,2] },
+  { total:36, interval:1.9, capacity:5, patience:25, cars:3, offShare:0.40, weights:[3,1,1,3] },
+  { total:46, interval:1.5, capacity:5, patience:24, cars:4, offShare:0.45, weights:[2,1,1,2] },
+];
+
+// ---------- canvas ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let scale = 1, offX = 0, offY = 0;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  cv.style.width = (W * scale) + 'px';
+  cv.style.height = (H * scale) + 'px';
+  cv.width = Math.round(W * scale * dpr);
+  cv.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  const r = cv.getBoundingClientRect();
+  offX = r.left; offY = r.top;
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+// ---------- state ----------
+function emptyQueues(){
+  const q = [];
+  for (let f = 0; f < FLOORS; f++) q.push([]);
+  return q;
+}
+let mode = 'title';           // title | intro | play | lost | won
+let waveIdx = 0, cfg = WAVES[0];
+let queues = emptyQueues(), cars = [];
+let spawned = 0, delivered = 0, spawnTimer = 0;
+let flash = { d:0, t:0 };
+let speed = 1;
+let nextId = 1;
+
+const capOf = f => f === LOBBY ? LOBBY_CAP : FLOOR_CAP;
+
+function makeCar(slot){
+  return { slot, phase:'idle', t:0, dur:0, dest:0,
+           y:LOBBY_Y, from:LOBBY_Y, to:LOBBY_Y, riders:[] };
+}
+
+function startWave(i){
+  waveIdx = i; cfg = WAVES[i];
+  queues = emptyQueues();
+  cars = []; for (let k = 0; k < cfg.cars; k++) cars.push(makeCar(k));
+  spawned = 0; delivered = 0; spawnTimer = 0.6;
+  mode = 'play';
+}
+
+function pickServe(){
+  const w = cfg.weights;
+  let total = w.reduce((a,b)=>a+b,0), r = Math.random() * total;
+  for (let i = 0; i < w.length; i++){ r -= w[i]; if (r <= 0) return DESTS[i]; }
+  return DESTS[0];
+}
+
+// serve = which button collects this person
+function spawn(){
+  const serve = pickServe();
+  const upstairs = Math.random() < cfg.offShare;
+  const floor = upstairs ? LOBBY - serve : LOBBY;
+  const q = queues[floor];
+  if (q.length >= capOf(floor)) return false;      // no room, try again next tick
+  const y = floorY(floor);
+  q.push({
+    id: nextId++, floor, serve,
+    dest: floor === LOBBY ? serve : -serve,        // arrows shown above their head
+    x: QUEUE_X + 90, y, tx: QUEUE_X, ty: y,
+    patience: cfg.patience, max: cfg.patience,
+  });
+  spawned++;
+  return true;
+}
+
+function press(d){
+  if (mode !== 'play') return;
+  const target = LOBBY - d;
+  const waitingUp = queues[target].length;
+  const boardable = queues[LOBBY].filter(p => p.serve === d);
+  if (!boardable.length && !waitingUp){ flash = { d, t: 0.3 }; return; }
+  const car = cars.find(c => c.phase === 'idle');
+  if (!car){ flash = { d, t: 0.3 }; return; }
+
+  const picked = boardable.slice(0, cfg.capacity);
+  queues[LOBBY] = queues[LOBBY].filter(p => !picked.includes(p));
+  loadInto(car, picked, LOBBY_Y);
+  car.dest = d; car.phase = 'boarding'; car.t = 0; car.dur = BOARD_TIME;
+}
+
+function loadInto(car, people, y){
+  const cx = carCX(car.slot);
+  for (let i = 0; i < people.length; i++){
+    people[i].tx = cx - (people.length - 1) * 6 + i * 12;
+    people[i].ty = y;
+    car.riders.push(people[i]);
+  }
+}
+
+// ---------- update ----------
+const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+
+function update(dt){
+  if (mode !== 'play') return;
+
+  if (spawned < cfg.total){
+    spawnTimer -= dt;
+    if (spawnTimer <= 0){
+      if (spawn()) spawnTimer = cfg.interval * (0.75 + Math.random()*0.5);
+      else spawnTimer = 0.5;
+    }
+  }
+
+  for (let f = 0; f < FLOORS; f++){
+    const q = queues[f], y = floorY(f);
+    for (let i = 0; i < q.length; i++){
+      const p = q[i];
+      p.tx = QUEUE_X - i * SLOT_W; p.ty = y;
+      p.patience -= dt;
+      if (p.patience <= 0){ mode = 'lost'; return; }
+    }
+  }
+
+  let all = [];
+  for (const q of queues) all = all.concat(q);
+  for (const c of cars) all = all.concat(c.riders);
+  for (const p of all){
+    p.x += (p.tx - p.x) * Math.min(1, dt * 12);
+    p.y += (p.ty - p.y) * Math.min(1, dt * 12);
+  }
+
+  if (flash.t > 0) flash.t -= dt;
+  for (const car of cars) stepCar(car, dt);
+
+  const empty = queues.every(q => !q.length);
+  if (spawned >= cfg.total && empty && cars.every(c => c.phase === 'idle')){
+    if (waveIdx + 1 < WAVES.length){ waveIdx++; mode = 'intro'; }
+    else mode = 'won';
+  }
+}
+
+function stepCar(car, dt){
+  if (car.phase === 'idle') return;
+  car.t += dt;
+
+  if (car.phase === 'boarding'){
+    if (car.t >= car.dur){
+      car.phase = 'out'; car.t = 0;
+      car.dur = SEC_PER_FLOOR * Math.abs(car.dest);
+      car.from = LOBBY_Y; car.to = floorY(LOBBY - car.dest);
+    }
+
+  } else if (car.phase === 'out' || car.phase === 'back'){
+    const t = Math.min(1, car.t / car.dur);
+    car.y = car.from + (car.to - car.from) * ease(t);
+    for (const p of car.riders){ p.ty = car.y; p.y = car.y; }
+    if (t >= 1){
+      car.t = 0;
+      if (car.phase === 'out'){
+        // drop off, then collect whoever is standing there
+        delivered += car.riders.length; car.riders = [];
+        const f = LOBBY - car.dest, q = queues[f];
+        const taking = q.slice(0, cfg.capacity);
+        queues[f] = q.slice(taking.length);
+        loadInto(car, taking, car.y);
+        car.phase = 'doors'; car.dur = DOOR_TIME;
+      } else {
+        car.phase = 'unload'; car.dur = UNLOAD_TIME;
+        delivered += car.riders.length; car.riders = [];
+      }
+    }
+
+  } else if (car.phase === 'doors'){
+    if (car.t >= car.dur){
+      car.phase = 'back'; car.t = 0;
+      car.dur = SEC_PER_FLOOR * Math.abs(car.dest);
+      car.from = car.y; car.to = LOBBY_Y;
+    }
+
+  } else if (car.phase === 'unload'){
+    if (car.t >= car.dur){ car.phase = 'idle'; car.y = LOBBY_Y; }
+  }
+}
+
+// ---------- drawing ----------
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function arrows(cx, cy, dest, size, color){
+  const n = Math.abs(dest), up = dest > 0, s = size;
+  ctx.fillStyle = color;
+  for (let i = 0; i < n; i++){
+    const ox = n === 1 ? 0 : (i === 0 ? -s*0.62 : s*0.62);
+    ctx.beginPath();
+    if (up){ ctx.moveTo(cx+ox, cy-s*0.55); ctx.lineTo(cx+ox+s*0.55, cy+s*0.4); ctx.lineTo(cx+ox-s*0.55, cy+s*0.4); }
+    else   { ctx.moveTo(cx+ox, cy+s*0.55); ctx.lineTo(cx+ox+s*0.55, cy-s*0.4); ctx.lineTo(cx+ox-s*0.55, cy-s*0.4); }
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawPerson(p, inCar){
+  const c = COLOR[p.serve];
+  const inLobby = p.floor === LOBBY;
+  const bh = inCar ? 30 : (inLobby ? 40 : 28);
+  const bw = inCar ? 12 : (inLobby ? 32 : 24);
+  const feet = p.y + (inCar ? 18 : (inLobby ? 24 : 18));
+  const top = feet - bh;
+  const frac = p.patience / p.max;
+  const blink = !inCar && p.patience <= WARN_AT && (Math.floor(performance.now()/140) % 2 === 0);
+
+  ctx.fillStyle = blink ? '#ff3b57' : c;
+  rr(p.x - bw/2, top, bw, bh, 6); ctx.fill();
+  if (inCar) return;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  rr(p.x - bw/2, feet + 4, bw, 5, 2.5); ctx.fill();
+  ctx.fillStyle = frac > 0.5 ? '#8be08b' : frac > 0.22 ? GOLD : '#ff3b57';
+  rr(p.x - bw/2, feet + 4, Math.max(0, bw * frac), 5, 2.5); ctx.fill();
+
+  if (inLobby){
+    const w2 = Math.abs(p.dest) === 2 ? 40 : 26, h2 = 22, by = top - 28;
+    ctx.fillStyle = INK;
+    rr(p.x - w2/2, by, w2, h2, 8); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x - 5, by + h2 + 5, 3.5, 0, 7); ctx.fill();
+    arrows(p.x, by + h2/2, p.dest, 11, c);
+  } else {
+    arrows(p.x, top - 9, p.dest, 9, c);   // heading back down to the lobby
+  }
+}
+
+let buttonRects = [];
+let speedRect = { x: 812, y: 12, w: 124, h: 34 };
+
+function drawSpeed(){
+  const r = speedRect, on = speed > 1;
+  ctx.fillStyle = on ? GOLD : SHADE;
+  rr(r.x, r.y, r.w, r.h, 10); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = on ? GOLD : 'rgba(255,247,234,0.3)'; ctx.stroke();
+  ctx.fillStyle = on ? PLUM : INK;
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(on ? '2× speed' : '1× speed', r.x + r.w/2, r.y + r.h/2 + 1);
+}
+
+function drawButton(i){
+  const d = DESTS[i];
+  const bw = 200, gap = 20, totalW = 4*bw + 3*gap;
+  const x = (W - totalW)/2 + i*(bw+gap), y = 442, h = 74;
+  const here = queues[LOBBY] ? queues[LOBBY].reduce((a,p)=>a + (p.serve===d?1:0), 0) : 0;
+  const there = queues[LOBBY - d] ? queues[LOBBY - d].length : 0;
+  const live = mode === 'play' && cars.some(c => c.phase === 'idle') && (here || there);
+  const bad = flash.d === d && flash.t > 0;
+
+  ctx.globalAlpha = live ? 1 : 0.42;
+  ctx.fillStyle = bad ? '#7a2740' : SHADE;
+  rr(x, y, bw, h, 16); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = COLOR[d]; ctx.stroke();
+  arrows(x + 38, y + h/2, d, 19, COLOR[d]);
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = INK; ctx.font = '700 22px system-ui, sans-serif';
+  ctx.fillText(here + ' going', x + 74, y + 26);
+  ctx.font = '500 15px system-ui, sans-serif';
+  ctx.fillStyle = there ? COLOR[d] : 'rgba(255,247,234,0.4)';
+  ctx.fillText(there + ' to collect', x + 74, y + 51);
+  ctx.globalAlpha = 1;
+  return { x, y, w: bw, h, d };
+}
+
+function draw(){
+  ctx.fillStyle = PLUM; ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < FLOORS; i++){
+    const y = floorY(i), off = LOBBY - i;
+    ctx.fillStyle = i === LOBBY ? 'rgba(246,198,103,0.16)' : 'rgba(255,247,234,0.06)';
+    ctx.fillRect(60, y + 24, W - 130, 5);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (off !== 0) arrows(890, y, off, 12, COLOR[off]);
+    else {
+      ctx.fillStyle = 'rgba(255,247,234,0.5)';
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillText('lobby', 890, y);
+    }
+  }
+
+  for (let s = 0; s < MAX_CARS; s++){
+    const open = s < cars.length;
+    ctx.globalAlpha = open ? 1 : 0.35;
+    ctx.fillStyle = SHADE;
+    rr(shaftX(s), FLOOR_TOP - 38, SHAFT_W, FLOOR_GAP * 4 + 76, 10); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = open ? 'rgba(255,247,234,0.55)' : 'rgba(255,247,234,0.25)';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(open ? 'ABCD'[s] : 'closed', carCX(s), FLOOR_TOP - 21);
+  }
+
+  for (const car of cars){
+    const cx = carCX(car.slot);
+    ctx.fillStyle = GOLD;
+    rr(cx - CAR_W/2, car.y - CAR_H/2 + 4, CAR_W, CAR_H, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(43,27,61,0.25)';
+    ctx.fillRect(cx - 1.5, car.y - CAR_H/2 + 4, 3, CAR_H);
+    for (const p of car.riders) drawPerson(p, true);
+  }
+
+  for (let f = 0; f < FLOORS; f++){
+    if (f === LOBBY) continue;
+    for (const p of queues[f]) drawPerson(p, false);
+  }
+  for (const p of queues[LOBBY]) drawPerson(p, false);   // lobby draws on top
+
+  ctx.fillStyle = INK; ctx.font = '700 20px system-ui, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('Wave ' + (waveIdx + 1), 28, 22);
+  ctx.font = '500 16px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255,247,234,0.65)';
+  ctx.fillText('Delivered ' + delivered + ' / ' + cfg.total, 28, 47);
+  ctx.fillText(cars.length + ' cars, each holds ' + cfg.capacity, 28, 68);
+
+  buttonRects = [0,1,2,3].map(drawButton);
+  drawSpeed();
+  if (mode !== 'play') overlay();
+}
+
+function ruleIcon(kind, x, y){
+  if (kind === 'lobby'){
+    ctx.fillStyle = COLOR[2]; rr(x - 9, y - 4, 18, 24, 5); ctx.fill();
+    ctx.fillStyle = INK; rr(x - 17, y - 32, 34, 21, 7); ctx.fill();
+    arrows(x, y - 21, 2, 10, COLOR[2]);
+  } else if (kind === 'button'){
+    ctx.fillStyle = SHADE; rr(x - 26, y - 15, 52, 30, 9); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = COLOR[1]; ctx.stroke();
+    arrows(x - 13, y, 1, 13, COLOR[1]);
+    ctx.fillStyle = INK; ctx.font = '700 15px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('5', x + 4, y + 1);
+  } else if (kind === 'upstairs'){
+    ctx.fillStyle = COLOR['-2']; rr(x - 8, y - 2, 16, 20, 5); ctx.fill();
+    arrows(x, y - 13, -2, 9, COLOR['-2']);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; rr(x - 23, y - 5, 46, 10, 5); ctx.fill();
+    ctx.fillStyle = '#ff3b57'; rr(x - 23, y - 5, 13, 10, 5); ctx.fill();
+  }
+}
+
+const RULES = [
+  ['lobby',    'Everyone in the lobby shows the floor they want: one or two up, one or two down.'],
+  ['button',   'Tap a button to send an idle car there. Five board at a time, front of the queue first.'],
+  ['upstairs', 'Anyone waiting on another floor wants the lobby. A car collects them when it arrives.'],
+  ['patience', 'Patience drains while they wait. If one person runs out, the wave is over.'],
+];
+
+function drawTitle(){
+  ctx.fillStyle = GOLD; ctx.font = '800 46px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Elevator Rush', W/2, 76);
+
+  ctx.fillStyle = 'rgba(61,42,84,0.5)';
+  rr(72, 118, W - 144, 284, 18); ctx.fill();
+
+  let y = 168;
+  for (const [kind, text] of RULES){
+    ruleIcon(kind, 128, y);
+    ctx.fillStyle = INK; ctx.font = '500 16px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 172, y);
+    y += 66;
+  }
+
+  ctx.fillStyle = 'rgba(255,247,234,0.75)';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Tap anywhere to start', W/2, 442);
+}
+
+function overlay(){
+  ctx.fillStyle = 'rgba(34,20,54,0.92)'; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (mode === 'title'){ drawTitle(); return; }
+  const w = WAVES[waveIdx];
+  let title, sub;
+  if (mode === 'intro'){
+    title = 'Wave ' + (waveIdx + 1);
+    sub = w.total + ' people, ' + w.cars + ' cars, ' + w.patience + 's of patience each' +
+          (w.offShare > 0 ? ' — some are already waiting upstairs.' : '.') + ' Tap to begin.';
+  } else if (mode === 'lost'){
+    title = 'Someone gave up';
+    sub = 'You delivered ' + delivered + ' before the building turned on you. Tap to retry wave ' + (waveIdx + 1) + '.';
+  } else {
+    title = 'Building cleared';
+    sub = 'Every floor served. Tap to play again.';
+  }
+  ctx.fillStyle = GOLD; ctx.font = '800 50px system-ui, sans-serif';
+  ctx.fillText(title, W/2, H/2 - 26);
+  ctx.fillStyle = INK; ctx.font = '500 19px system-ui, sans-serif';
+  ctx.fillText(sub, W/2, H/2 + 30);
+}
+
+// ---------- input ----------
+function tap(cx, cy){
+  const x = (cx - offX) / scale, y = (cy - offY) / scale;
+  if (mode === 'title' || mode === 'intro' || mode === 'lost'){ startWave(waveIdx); return; }
+  if (mode === 'won'){ startWave(0); return; }
+  const r = speedRect;
+  if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h){ speed = speed > 1 ? 1 : 2; return; }
+  for (const b of buttonRects){
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h){ press(b.d); return; }
+  }
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(e.clientX, e.clientY); });
+window.addEventListener('keydown', e => {
+  const k = { '1':2, '2':1, '3':-1, '4':-2 }[e.key];
+  if (k !== undefined) press(k);
+  else if (e.key === 's' || e.key === 'S') speed = speed > 1 ? 1 : 2;
+  else if (e.key === ' ' && mode !== 'play') tap(offX, offY);
+});
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt * speed); draw();
+  requestAnimationFrame(frame);
+}
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

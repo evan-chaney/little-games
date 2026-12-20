@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Woojibi's Lab — Combine &amp; React Prototype</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root{
+    --bg-deep:#181432;
+    --bg-panel:#221C42;
+    --bg-panel-alt:#2C2452;
+    --bg-panel-hi:#372C63;
+    --text-light:#F2EEFB;
+    --text-muted:#A79FC9;
+    --accent-acid:#C8F03D;
+    --accent-cyan:#3DE0FF;
+    --accent-amber:#FFB347;
+    --accent-danger:#FF4D6D;
+    --accent-violet:#B88CF5;
+    --glass-edge: rgba(242,238,251,0.18);
+    --shadow-deep: 0 12px 30px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, #251E48 0%, transparent 45%),
+      radial-gradient(circle at 100% 10%, #1E2A4A 0%, transparent 40%),
+      var(--bg-deep);
+    color:var(--text-light);
+    font-family:'Nunito', sans-serif;
+    min-height:100vh;
+    padding: 28px 18px 60px;
+  }
+  .wrap{ max-width:1080px; margin:0 auto; position:relative; }
+
+  header{ margin-bottom:26px; display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .header-text{ min-width:240px; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:.72rem;
+    letter-spacing:.14em;
+    color:var(--accent-acid);
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:clamp(2rem, 4.5vw, 2.8rem);
+    margin:0 0 6px;
+    letter-spacing:.01em;
+  }
+  h1 span{ color:var(--accent-amber); }
+  .subtitle{ color:var(--text-muted); font-size:.98rem; max-width:56ch; margin:0; }
+
+  .audio-bar{
+    display:flex; align-items:center; gap:10px;
+    background:var(--bg-panel-alt); border:1px solid var(--glass-edge);
+    border-radius:999px; padding:8px 14px;
+    flex:none;
+  }
+  .mute-btn{
+    background:none; border:none; font-size:1.15rem; line-height:1;
+    cursor:pointer; color:var(--text-light); padding:2px;
+  }
+  .mute-btn:focus-visible{ outline:2px solid var(--accent-cyan); outline-offset:2px; }
+  .audio-bar input[type="range"]{ width:90px; accent-color:var(--accent-acid); cursor:pointer; }
+  .audio-label{
+    font-family:'JetBrains Mono', monospace; font-size:.65rem; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--text-muted);
+  }
+
+  .stage{
+    display:grid;
+    grid-template-columns: minmax(260px,340px) 1fr;
+    gap:22px;
+    margin-top:26px;
+  }
+  @media (max-width:820px){ .stage{ grid-template-columns:1fr; } }
+
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--glass-edge);
+    border-radius:20px;
+    padding:18px;
+    box-shadow:var(--shadow-deep);
+  }
+
+  .panel-title{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:700;
+    font-size:1.05rem;
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .slot-count{
+    font-family:'JetBrains Mono', monospace;
+    font-size:.75rem;
+    color:var(--text-muted);
+    background:var(--bg-panel-alt);
+    padding:3px 9px;
+    border-radius:999px;
+  }
+  .tabs{ display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tab-btn{
+    font-family:'Nunito', sans-serif;
+    font-weight:700;
+    font-size:.82rem;
+    color:var(--text-muted);
+    background:var(--bg-panel-alt);
+    border:1px solid transparent;
+    padding:7px 13px;
+    border-radius:999px;
+    cursor:pointer;
+    transition: all .15s ease;
+  }
+  .tab-btn:hover{ color:var(--text-light); }
+  .tab-btn.active{ color:#181432; background:var(--accent-acid); }
+  .tab-btn:focus-visible{ outline:2px solid var(--accent-cyan); outline-offset:2px; }
+
+  .shelf-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(74px,1fr));
+    gap:8px;
+    max-height:420px;
+    overflow-y:auto;
+    padding-right:2px;
+    transition: opacity .3s ease;
+  }
+  .shelf-grid.locked{ opacity:.4; pointer-events:none; }
+  .shelf-grid::-webkit-scrollbar{ width:7px; }
+  .shelf-grid::-webkit-scrollbar-thumb{ background:var(--bg-panel-hi); border-radius:6px; }
+
+  .jar{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:5px;
+    padding:10px 5px 9px;
+    border-radius:14px;
+    background:var(--bg-panel-alt);
+    border:2px solid transparent;
+    cursor:pointer;
+    transition: transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .jar:hover{ transform:translateY(-2px); background:var(--bg-panel-hi); }
+  .jar:active{ transform:translateY(0) scale(.96); }
+  .jar:focus-visible{ outline:2px solid var(--accent-cyan); outline-offset:2px; }
+  .jar.selected{
+    border-color:var(--accent-acid);
+    background:var(--bg-panel-hi);
+    box-shadow:0 0 0 1px var(--accent-acid) inset, 0 0 14px -2px var(--accent-acid);
+  }
+  .jar .swatch{ width:34px; height:34px; display:block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+  .jar .code{
+    font-family:'JetBrains Mono', monospace;
+    font-size:.7rem;
+    font-weight:700;
+    color:var(--text-light);
+  }
+  .jar .name{
+    font-size:.6rem;
+    color:var(--text-muted);
+    text-align:center;
+    line-height:1.15;
+    min-height:1.8em;
+  }
+
+  .workstation{ display:flex; flex-direction:column; gap:18px; }
+  .bench{
+    display:grid;
+    grid-template-columns: 210px 1fr;
+    gap:22px;
+    align-items:start;
+  }
+  @media (max-width:600px){ .bench{ grid-template-columns:1fr; justify-items:center; } }
+
+  .rig{ display:flex; align-items:flex-end; justify-content:center; gap:2px; position:relative; }
+
+  .fire-alarm-station{ position:absolute; right:-18px; top:44px; z-index:4; pointer-events:none; }
+  .fire-alarm-station.fallen{
+    animation: alarmStationFall .6s cubic-bezier(.4,0,.7,1) .7s forwards, alarmStationReset .4s ease-out 2.0s forwards;
+  }
+  @keyframes alarmStationFall{
+    0%{ transform: translateY(0) rotate(0deg); }
+    55%{ transform: translateY(96px) rotate(50deg); }
+    75%{ transform: translateY(88px) rotate(70deg); }
+    100%{ transform: translateY(100px) rotate(82deg); }
+  }
+  @keyframes alarmStationReset{
+    0%{ transform: translateY(100px) rotate(82deg); }
+    100%{ transform: translateY(0) rotate(0deg); }
+  }
+
+  .flood-layer{
+    position:absolute; left:0; right:0; bottom:0; height:0;
+    pointer-events:none; z-index:8; overflow:visible;
+    background:linear-gradient(180deg, rgba(184,216,240,.5), rgba(120,178,218,.78));
+    border-top:2px solid rgba(224,242,250,.85);
+    border-radius:3px 3px 0 0;
+  }
+  .flood-layer.flood-active{
+    animation: floodRise 1.9s ease-in-out forwards;
+  }
+  @keyframes floodRise{
+    0%{ height:0; opacity:0; }
+    26%{ height:24px; opacity:.95; }
+    74%{ height:24px; opacity:.9; }
+    100%{ height:0; opacity:0; }
+  }
+  .fire-alarm-box{
+    position:relative; width:26px; height:36px;
+    background:linear-gradient(180deg, #D93A3A, #A82424);
+    border:1px solid #6B1414; border-radius:2px;
+    box-shadow:0 2px 4px rgba(0,0,0,.35);
+  }
+  .fire-alarm-label{
+    position:absolute; top:3px; left:0; right:0; text-align:center;
+    font-size:7px; font-weight:800; letter-spacing:0.4px;
+    color:#FFE8E8; font-family:inherit;
+  }
+  .fire-alarm-handle{
+    position:absolute; left:50%; top:15px; width:13px; height:17px;
+    margin-left:-6.5px;
+    transform:translateY(0);
+  }
+  .handle-bar{
+    position:absolute; top:0; left:0; width:13px; height:3px;
+    background:#242428; border-radius:1px;
+  }
+  .handle-stem{
+    position:absolute; top:2.5px; left:50%; width:3px; height:14px;
+    margin-left:-1.5px;
+    background:#242428; border-radius:1px;
+  }
+  .fire-alarm-station.pulled .fire-alarm-handle{
+    animation: alarmHandlePull .3s ease-out .38s forwards, alarmHandleReset .3s ease-in 2.4s forwards;
+  }
+  @keyframes alarmHandlePull{
+    0%{ transform:translateY(0); }
+    100%{ transform:translateY(11px); }
+  }
+  @keyframes alarmHandleReset{
+    0%{ transform:translateY(11px); }
+    100%{ transform:translateY(0); }
+  }
+
+  /* ---------------- WOOJIBI ---------------- */
+  .woojibi{ flex:none; margin-bottom:2px; position:relative; transform-origin:50% 100%; }
+  .woojibi svg{ overflow:visible; display:block; }
+  .woojibi-fx{ position:absolute; inset:0; overflow:visible; pointer-events:none; }
+  .woojibi.floating-rise, .woojibi.floating-fall, .woojibi.evac-run, .woojibi.evac-return,
+  .woojibi.grow-up, .woojibi.grow-down{ position:relative; z-index:300; }
+  .woojibi.floating-rise{ animation: balloonRise 1.3s cubic-bezier(.2,.8,.3,1) forwards; }
+  .woojibi.floating-fall{ animation: balloonFall .9s cubic-bezier(.55,0,.7,1) forwards; }
+  @keyframes balloonRise{
+    0%{ transform: translateY(0) scale(1,1); }
+    25%{ transform: translateY(calc(var(--balloon-rise, -420px) * 0.15)) scale(1.32,1.44); }
+    100%{ transform: translateY(var(--balloon-rise, -420px)) scale(1.3,1.4); }
+  }
+  @keyframes balloonFall{
+    0%{ transform: translateY(var(--balloon-rise, -420px)) scale(1.3,1.4); }
+    70%{ transform: translateY(calc(var(--balloon-rise, -420px) * 0.06)) scale(1.05,0.92); }
+    100%{ transform: translateY(0) scale(1,1); }
+  }
+
+  .woojibi.shrink-down{ animation: shrinkDown .5s cubic-bezier(.4,0,.2,1) forwards; }
+  .woojibi.shrink-up{ animation: shrinkUp .45s cubic-bezier(.3,0,.4,1) forwards; }
+  @keyframes shrinkDown{
+    0%{ transform: scale(1,1); }
+    60%{ transform: scale(0.3,0.44); }
+    100%{ transform: scale(0.38,0.38); }
+  }
+  @keyframes shrinkUp{
+    0%{ transform: scale(0.38,0.38); }
+    55%{ transform: scale(1.14,0.9); }
+    100%{ transform: scale(1,1); }
+  }
+
+  .woojibi.grow-up{ animation: growUp .55s cubic-bezier(.4,0,.2,1) forwards; }
+  .woojibi.grow-down{ animation: growDown .45s cubic-bezier(.3,0,.4,1) forwards; }
+  @keyframes growUp{
+    0%{ transform: scale(1,1); }
+    55%{ transform: scale(1.72,1.5); }
+    100%{ transform: scale(1.55,1.65); }
+  }
+  @keyframes growDown{
+    0%{ transform: scale(1.55,1.65); }
+    50%{ transform: scale(0.9,1.1); }
+    100%{ transform: scale(1,1); }
+  }
+
+  .woojibi.evac-freeze .mouth-neutral{ display:none; }
+  .woojibi.evac-freeze .mouth-open{ display:block; }
+  .woojibi.evac-run{ animation: evacRun .55s cubic-bezier(.5,0,.85,.35) forwards; }
+  .woojibi.evac-return{ animation: evacReturn .4s ease-out forwards; }
+  @keyframes evacRun{
+    0%{ transform: translateX(0) translateY(0) rotate(0deg) scale(1,1); opacity:1; }
+    25%{ transform: translateX(calc(var(--evac-distance, 260px) * 0.2)) translateY(-6px) rotate(-5deg) scale(0.9,1.08); opacity:1; }
+    100%{ transform: translateX(var(--evac-distance, 260px)) translateY(-2px) rotate(-8deg) scale(0.82,1.04); opacity:0; }
+  }
+  @keyframes evacReturn{
+    0%{ transform: translateX(0) scale(0.88,1.1); opacity:0; }
+    55%{ transform: translateX(0) scale(1.08,0.92); opacity:1; }
+    100%{ transform: translateX(0) scale(1,1); opacity:1; }
+  }
+
+  .alarm-flash{
+    position:absolute; inset:0; pointer-events:none;
+    background:#FF2A3D; opacity:0; z-index:400;
+  }
+  .alarm-flash.alarm-strobe{ animation: alarmStrobe 1.6s steps(1,end) 2; }
+  @keyframes alarmStrobe{
+    0%, 100%{ opacity:0; }
+    12%{ opacity:.28; }
+    24%{ opacity:0; }
+    36%{ opacity:.28; }
+    48%{ opacity:0; }
+  }
+
+  #woojibiRoot{
+    animation: idleBob 3.6s ease-in-out infinite;
+    transform-box: fill-box; transform-origin:50% 100%;
+  }
+  @keyframes idleBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-2.5px); } }
+
+  #bodyNormal, #bodyFrog, #bodyPig{
+    transition: transform .4s ease;
+    transform-box: fill-box; transform-origin:85% 95%;
+  }
+  .woojibi.leaning #bodyNormal{ transform: translate(3px,2px) rotate(5deg); }
+
+  #armsNormal{ transition: transform .3s ease; transform-box: fill-box; transform-origin:50% 50%; }
+
+  /* eye / mouth / overlay variants: hidden unless selected */
+  .woojibi .eyes{ display:none; transform-box: fill-box; transform-origin:50% 50%; }
+  .woojibi .eyes-normal{ display:block; animation: blink 4.8s ease-in-out infinite; }
+  .woojibi .mouth{ display:none; }
+  .woojibi .mouth-neutral{ display:block; }
+  .woojibi .ov{ display:none; }
+  @keyframes blink{
+    0%, 92%, 100%{ transform: scaleY(1); }
+    95%{ transform: scaleY(.12); }
+  }
+
+  /* pose states */
+  .woojibi.state-delighted .eyes-normal, .woojibi.state-delighted .mouth-neutral{ display:none; }
+  .woojibi.state-delighted .eyes-happy, .woojibi.state-delighted .mouth-grin{ display:block; }
+  .woojibi.state-delighted #bodyNormal{ animation: bounce .6s ease; }
+
+  .woojibi.state-flinch .mouth-neutral{ display:none; }
+  .woojibi.state-flinch .mouth-open{ display:block; }
+  .woojibi.state-flinch #bodyNormal{ animation: recoil .5s ease; }
+
+  .woojibi.state-flee .mouth-neutral{ display:none; }
+  .woojibi.state-flee .mouth-frown{ display:block; }
+  .woojibi.state-flee #bodyNormal{ animation: fleeSlide 1.1s ease; }
+
+  .woojibi.state-knockback .eyes-normal, .woojibi.state-knockback .mouth-neutral{ display:none; }
+  .woojibi.state-knockback .eyes-dazed{ display:block; }
+  .woojibi.state-knockback .mouth-open{ display:block; }
+  .woojibi.state-knockback #bodyNormal{ animation: knockback .8s ease; }
+
+  .woojibi.state-deadpan .eyes-normal, .woojibi.state-deadpan .mouth-neutral{ display:none; }
+  .woojibi.state-deadpan .eyes-flat{ display:block; }
+  .woojibi.state-deadpan .mouth-flat{ display:block; }
+
+  .woojibi.state-sip .eyes-normal, .woojibi.state-sip .mouth-neutral{ display:none; }
+  .woojibi.state-sip .eyes-happy, .woojibi.state-sip .mouth-grin{ display:block; }
+  .woojibi.state-sip #armsNormal{ animation: sipArm .9s ease; }
+
+  .woojibi.state-shrug .eyes-normal, .woojibi.state-shrug .mouth-neutral{ display:none; }
+  .woojibi.state-shrug .eyes-flat{ display:block; }
+  .woojibi.state-shrug .mouth-wavy{ display:block; }
+  .woojibi.state-shrug #armsNormal{ animation: shrugArms .8s ease; }
+
+  /* overlays (toggled independently of pose) */
+  .woojibi.ov-soot .ov-soot{ display:block; }
+  .woojibi.ov-soot-small .ov-soot-small{ display:block; }
+  .woojibi.ov-cover .ov-cover{ display:block; }
+  .woojibi.ov-tint .ov-tint{ display:block; }
+  .woojibi.ov-sweat .ov-sweat{ display:block; }
+
+  @keyframes bounce{
+    0%,100%{ transform: translate(0,0) scale(1); }
+    30%{ transform: translate(0,-8px) scale(1.05,.95); }
+    60%{ transform: translate(0,2px) scale(.97,1.03); }
+  }
+  @keyframes recoil{
+    0%,100%{ transform: translate(0,0) rotate(0); }
+    30%{ transform: translate(-4px,-2px) rotate(-4deg); }
+    60%{ transform: translate(3px,1px) rotate(3deg); }
+  }
+  @keyframes fleeSlide{
+    0%{ transform: translate(0,0) rotate(0); }
+    20%{ transform: translate(-6px,-2px) rotate(-3deg); }
+    50%{ transform: translate(10px,-1px) rotate(4deg); }
+    80%{ transform: translate(-3px,0) rotate(-1deg); }
+    100%{ transform: translate(0,0) rotate(0); }
+  }
+  @keyframes knockback{
+    0%{ transform: translate(0,0) rotate(0); }
+    25%{ transform: translate(14px,-6px) rotate(10deg); }
+    55%{ transform: translate(-6px,2px) rotate(-4deg); }
+    100%{ transform: translate(0,0) rotate(0); }
+  }
+  @keyframes sipArm{
+    0%,100%{ transform: translate(0,0) rotate(0); }
+    40%{ transform: translate(6px,-10px) rotate(-20deg); }
+  }
+  @keyframes shrugArms{
+    0%,100%{ transform: translate(0,0) rotate(0); }
+    50%{ transform: translate(0,-6px) rotate(8deg); }
+  }
+
+  /* transformed idle loops */
+  .woojibi.transformed-frog #bodyFrog{ animation: frogIdle 2.6s ease-in-out infinite; }
+  @keyframes frogIdle{ 0%,80%,100%{ transform:scaleY(1); } 88%{ transform:scaleY(.9); } }
+  .woojibi.transformed-frog #bodyFrog .tongue{ animation: tongueFlick 2.6s ease-in-out infinite; }
+  @keyframes tongueFlick{ 0%,70%,100%{ opacity:0; transform:scaleY(0); } 78%{ opacity:1; transform:scaleY(1); } }
+  .woojibi.transformed-pig #bodyPig .tail{ animation: tailWiggle 1.8s ease-in-out infinite; transform-box:fill-box; transform-origin:0% 50%; }
+  @keyframes tailWiggle{ 0%,100%{ transform:rotate(0); } 50%{ transform:rotate(10deg); } }
+
+  .lock-notice{
+    font-size:.82rem; color:var(--accent-violet);
+    min-height:1.2em; opacity:0; transition:opacity .2s ease;
+  }
+  .lock-notice.show{ opacity:1; }
+  /* ---------------- /WOOJIBI ---------------- */
+
+  .beaker-wrap{ position:relative; width:150px; margin:0 auto; }
+  .beaker-neck{
+    width:40px; height:20px;
+    margin:0 auto;
+    background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02));
+    border:2px solid var(--glass-edge);
+    border-bottom:none;
+    border-radius:6px 6px 0 0;
+  }
+  .beaker-body{
+    position:relative;
+    width:150px; height:150px;
+    background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015));
+    border:2px solid var(--glass-edge);
+    border-radius:16px 16px 46% 46% / 16px 16px 60% 60%;
+    overflow:hidden;
+  }
+  .liquid{
+    position:absolute; left:0; right:0; bottom:0;
+    height:3%;
+    background:#3A3260;
+    opacity:.85;
+    transition: height .45s ease, background-color .5s ease;
+  }
+  .liquid::before{
+    content:"";
+    position:absolute; top:-6px; left:0; right:0; height:10px;
+    background:inherit;
+    opacity:.65;
+    border-radius:50%;
+    filter: blur(1px);
+  }
+  .powder-mound{
+    position:absolute; left:50%; bottom:0;
+    width:0; height:0;
+    border-radius:50% 50% 42% 42% / 100% 100% 30% 30%;
+    transition: width .4s ease, height .4s ease, opacity .5s ease, transform .5s ease;
+    opacity:0;
+  }
+  .chunk-layer{ position:absolute; inset:0; }
+  .overflow-layer{ position:absolute; inset:0; pointer-events:none; overflow:visible; z-index:6; }
+  .overflow-stream{
+    position:absolute; top:16px; width:6px; border-radius:0 0 5px 5px;
+    background:linear-gradient(180deg, rgba(184,216,240,.95), rgba(184,216,240,.4));
+    height:0; opacity:0;
+  }
+  .overflow-layer.overflow-active .overflow-stream{ animation: streamFlow 1.9s ease-in-out forwards; }
+  .overflow-stream:nth-child(1){ left:14%; animation-delay:.02s; }
+  .overflow-stream:nth-child(2){ left:34%; animation-delay:.14s; }
+  .overflow-stream:nth-child(3){ left:60%; animation-delay:.08s; }
+  .overflow-stream:nth-child(4){ left:82%; animation-delay:.2s; }
+  @keyframes streamFlow{
+    0%{ height:0; opacity:0; }
+    22%{ height:58px; opacity:.9; }
+    75%{ height:62px; opacity:.85; }
+    100%{ height:14px; opacity:0; }
+  }
+  .overflow-puddle{
+    position:absolute; left:50%; bottom:-10px; width:210px; height:16px; margin-left:-105px;
+    background:radial-gradient(ellipse at center, rgba(184,216,240,.7), rgba(184,216,240,0) 72%);
+    border-radius:50%; transform:scaleX(0); opacity:0; transform-origin:50% 50%;
+  }
+  .overflow-layer.overflow-active .overflow-puddle{ animation: puddleGrow 1.9s ease-in-out forwards; }
+  @keyframes puddleGrow{
+    0%{ transform:scaleX(0); opacity:0; }
+    28%{ transform:scaleX(1); opacity:.85; }
+    75%{ transform:scaleX(1); opacity:.8; }
+    100%{ transform:scaleX(.35); opacity:0; }
+  }
+  .chunk{
+    position:absolute; bottom:6px; left:0;
+    transition: opacity .5s ease, transform .5s ease;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,.35));
+  }
+  .idle-bubble{
+    position:absolute;
+    bottom:4%;
+    width:6px; height:6px;
+    border-radius:50%;
+    background:rgba(255,255,255,.55);
+    animation: floatUp 3.6s ease-in infinite;
+    opacity:0;
+  }
+  .idle-bubble:nth-child(4){ left:24%; animation-delay:.2s; }
+  .idle-bubble:nth-child(5){ left:52%; width:4px; height:4px; animation-delay:1.4s; }
+  .idle-bubble:nth-child(6){ left:70%; width:5px; height:5px; animation-delay:2.3s; }
+  @keyframes floatUp{
+    0%{ transform:translateY(0); opacity:0; }
+    15%{ opacity:.8; }
+    90%{ opacity:.3; }
+    100%{ transform:translateY(-110px); opacity:0; }
+  }
+
+  .fx-layer{ position:absolute; inset:0; overflow:visible; pointer-events:none; }
+  .particle{
+    position:absolute; left:50%; top:55%;
+    width:9px; height:9px; border-radius:50%;
+    background: var(--p-color, #fff);
+    animation: particleBurst var(--dur,0.9s) cubic-bezier(.2,.7,.3,1) forwards;
+    animation-delay: var(--delay, 0s);
+    opacity:0;
+  }
+  .particle.smoke{ filter:blur(2px); border-radius:50%; }
+  .particle.spark{ border-radius:2px; width:5px; height:11px; }
+  @keyframes particleBurst{
+    0%{ transform:translate(-50%,-50%) scale(.4); opacity:1; }
+    70%{ opacity:.85; }
+    100%{ transform:translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(var(--s,1)); opacity:0; }
+  }
+
+  .flash-overlay{
+    position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; border-radius:16px 16px 46% 46% / 16px 16px 60% 60%;
+  }
+  .flash-overlay.flash{ animation: flashPop .38s ease-out; }
+  @keyframes flashPop{ 0%{opacity:.95;} 100%{opacity:0;} }
+
+  .beaker-wrap.shake .beaker-body, .beaker-wrap.shake .beaker-neck{ animation: shake .5s ease; }
+  .beaker-wrap.shake-strong .beaker-body, .beaker-wrap.shake-strong .beaker-neck{ animation: shakeStrong .6s ease; }
+  .beaker-wrap.wobble .beaker-body{ animation: wobbleWeak .5s ease; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0) rotate(0); }
+    20%{ transform:translateX(-6px) rotate(-2deg); }
+    40%{ transform:translateX(6px) rotate(2deg); }
+    60%{ transform:translateX(-4px) rotate(-1deg); }
+    80%{ transform:translateX(4px) rotate(1deg); }
+  }
+  @keyframes shakeStrong{
+    0%,100%{ transform:translate(0,0) rotate(0); }
+    15%{ transform:translate(-10px,-3px) rotate(-4deg); }
+    30%{ transform:translate(9px,2px) rotate(4deg); }
+    45%{ transform:translate(-8px,-2px) rotate(-3deg); }
+    60%{ transform:translate(7px,3px) rotate(3deg); }
+    75%{ transform:translate(-5px,0) rotate(-2deg); }
+  }
+  @keyframes wobbleWeak{
+    0%,100%{ transform:rotate(0); }
+    50%{ transform:rotate(1.2deg); }
+  }
+  .wrap.shake-page{ animation: wrapShake .5s ease; }
+  @keyframes wrapShake{
+    0%,100%{ transform:translateX(0); }
+    15%{ transform:translateX(-5px); }
+    30%{ transform:translateX(5px); }
+    45%{ transform:translateX(-4px); }
+    60%{ transform:translateX(3px); }
+    75%{ transform:translateX(-2px); }
+    90%{ transform:translateX(1px); }
+  }
+  .beaker-body.glowing{ animation: glowPulse 1.3s ease-in-out; }
+  @keyframes glowPulse{
+    0%,100%{ box-shadow: 0 0 10px 2px var(--glow-color, transparent); }
+    50%{ box-shadow: 0 0 46px 14px var(--glow-color, transparent); }
+  }
+
+  .beaker-label{
+    text-align:center;
+    font-family:'JetBrains Mono', monospace;
+    font-size:.72rem;
+    color:var(--text-muted);
+    margin-top:10px;
+  }
+
+  .controls{ display:flex; flex-direction:column; gap:16px; }
+  .field-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:.7rem;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--text-muted);
+    margin:0 0 8px;
+  }
+  .chips{ display:flex; flex-wrap:wrap; gap:7px; min-height:36px; }
+  .chip{
+    display:flex; align-items:center; gap:6px;
+    background:var(--bg-panel-alt);
+    border:1px solid var(--glass-edge);
+    padding:5px 6px 5px 10px;
+    border-radius:999px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:.75rem;
+  }
+  .chip .dot{ width:10px; height:10px; border-radius:50%; flex:none; }
+  .chip button{
+    all:unset; cursor:pointer; color:var(--text-muted); font-size:.9rem; line-height:1;
+    padding:2px 4px; border-radius:50%;
+  }
+  .chip button:hover{ color:var(--accent-danger); }
+  .chips-empty{ color:var(--text-muted); font-size:.85rem; font-style:italic; }
+
+  .heat-row{ display:flex; gap:8px; }
+  .heat-btn{
+    flex:1;
+    font-family:'Baloo 2', sans-serif;
+    font-weight:600;
+    font-size:.88rem;
+    padding:11px 8px;
+    border-radius:12px;
+    border:2px solid var(--bg-panel-alt);
+    background:var(--bg-panel-alt);
+    color:var(--text-light);
+    cursor:pointer;
+    transition: all .15s ease;
+  }
+  .heat-btn:hover{ transform:translateY(-1px); }
+  .heat-btn:focus-visible{ outline:2px solid var(--accent-cyan); outline-offset:2px; }
+  .heat-btn:disabled{ opacity:.4; cursor:not-allowed; transform:none; }
+  .heat-btn[data-heat="cool"].active{ background:var(--accent-cyan); border-color:var(--accent-cyan); color:#0F2B33; }
+  .heat-btn[data-heat="warm"].active{ background:var(--accent-amber); border-color:var(--accent-amber); color:#3A2400; }
+  .heat-btn[data-heat="hot"].active{ background:var(--accent-danger); border-color:var(--accent-danger); color:#3A0011; }
+
+  .action-row{ display:flex; align-items:center; gap:14px; margin-top:2px; }
+  .combine-btn{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:1.05rem;
+    letter-spacing:.03em;
+    padding:14px 30px;
+    border:none;
+    border-radius:14px;
+    color:#1A0E00;
+    background:linear-gradient(120deg, var(--accent-amber), var(--accent-danger));
+    cursor:pointer;
+    box-shadow:0 8px 18px -6px rgba(255,77,109,.55);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .combine-btn:hover{ transform:translateY(-2px); box-shadow:0 12px 22px -6px rgba(255,77,109,.65); }
+  .combine-btn:active{ transform:translateY(0) scale(.97); }
+  .combine-btn:disabled{ opacity:.4; cursor:not-allowed; box-shadow:none; }
+  .reset-btn{
+    background:none; border:none; color:var(--text-muted);
+    font-family:'Nunito',sans-serif; font-weight:700; font-size:.85rem;
+    cursor:pointer; text-decoration:underline;
+  }
+  .reset-btn:hover{ color:var(--text-light); }
+  .hint{
+    font-size:.82rem; color:var(--accent-amber);
+    min-height:1.2em; opacity:0; transition:opacity .2s ease;
+  }
+  .hint.show{ opacity:1; }
+
+  .result{
+    background:var(--bg-panel-alt);
+    border:1px solid var(--glass-edge);
+    border-radius:16px;
+    padding:16px 18px;
+    display:none;
+    animation: resultIn .28s ease;
+  }
+  .result.visible{ display:block; }
+  @keyframes resultIn{
+    from{ opacity:0; transform:translateY(6px) scale(.98); }
+    to{ opacity:1; transform:translateY(0) scale(1); }
+  }
+  .result-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+  .result-badge{
+    font-family:'JetBrains Mono', monospace;
+    font-size:.68rem; font-weight:700; letter-spacing:.08em;
+    padding:4px 10px; border-radius:999px;
+    color:#181432;
+  }
+  .result-close{ all:unset; cursor:pointer; color:var(--text-muted); font-size:1rem; padding:2px 6px; }
+  .result-close:hover{ color:var(--text-light); }
+  .result-name{ font-family:'Baloo 2', sans-serif; font-weight:800; font-size:1.3rem; margin:0 0 6px; }
+  .result-msg{ margin:0; color:var(--text-light); line-height:1.5; font-size:.95rem; }
+
+  .notebook-toggle{
+    background:none; border:1px dashed var(--glass-edge); color:var(--text-muted);
+    font-family:'JetBrains Mono', monospace; font-size:.72rem;
+    padding:8px 12px; border-radius:10px; cursor:pointer; align-self:flex-start;
+  }
+  .notebook-toggle:hover{ color:var(--text-light); border-color:var(--text-muted); }
+  .notebook{
+    display:none;
+    margin-top:4px;
+    border-top:1px dashed var(--glass-edge);
+    padding-top:12px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:.74rem;
+    color:var(--text-muted);
+    max-height:220px;
+    overflow-y:auto;
+  }
+  .notebook.visible{ display:block; }
+  .notebook table{ width:100%; border-collapse:collapse; }
+  .notebook td{ padding:4px 6px; border-bottom:1px solid rgba(255,255,255,.05); vertical-align:top; }
+  .notebook tr:hover td{ background:rgba(255,255,255,.03); }
+
+  @media (prefers-reduced-motion: reduce){
+    .beaker-wrap.shake .beaker-body, .beaker-wrap.shake .beaker-neck,
+    .beaker-wrap.shake-strong .beaker-body, .beaker-wrap.shake-strong .beaker-neck,
+    .beaker-wrap.wobble .beaker-body,
+    .beaker-body.glowing, .idle-bubble, .particle, .flash-overlay.flash, .result,
+    .woojibi .eyes-normal, #woojibiRoot, #bodyNormal, #bodyFrog, #bodyPig, #armsNormal,
+    .woojibi.transformed-frog #bodyFrog, .woojibi.transformed-frog #bodyFrog .tongue,
+    .woojibi.transformed-pig #bodyPig .tail,
+    .woojibi.floating-rise, .woojibi.floating-fall,
+    .woojibi.evac-run, .woojibi.evac-return, .alarm-flash.alarm-strobe, .wrap.shake-page,
+    .woojibi.shrink-down, .woojibi.shrink-up, .woojibi.grow-up, .woojibi.grow-down,
+    .overflow-layer.overflow-active .overflow-stream, .overflow-layer.overflow-active .overflow-puddle,
+    .fire-alarm-station.pulled .fire-alarm-handle, .fire-alarm-station.fallen, .flood-layer.flood-active{
+      animation:none !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="alarm-flash" id="alarmFlash"></div>
+
+  <header>
+    <div class="header-text">
+      <p class="eyebrow">unlicensed · unsupervised · unbothered</p>
+      <h1>Woojibi's <span>Lab</span></h1>
+      <p class="subtitle">Tap ingredients from the shelf, pick a heat setting, and hit combine. Prototype build — mechanic, beaker states, Woojibi reactions/transforms, and synthesized audio are all wired up.</p>
+    </div>
+    <div class="audio-bar">
+      <span class="audio-label">Sound</span>
+      <button class="mute-btn" id="muteBtn" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+      <input type="range" id="volumeSlider" min="0" max="100" value="55" aria-label="Volume">
+    </div>
+  </header>
+
+  <div class="stage">
+
+    <section class="panel">
+      <p class="panel-title">Ingredient Shelf <span class="slot-count" id="slotCount">0 / 4</span></p>
+      <div class="tabs" id="tabs">
+        <button class="tab-btn active" data-cat="metal">Metals</button>
+        <button class="tab-btn" data-cat="reagent">Acids &amp; Reagents</button>
+        <button class="tab-btn" data-cat="fantasy">Fantasy</button>
+      </div>
+      <div class="shelf-grid" id="shelfGrid"></div>
+    </section>
+
+    <section class="panel workstation">
+      <p class="panel-title">The Beaker</p>
+      <div class="bench">
+        <div class="rig">
+          <div class="woojibi" id="woojibi" aria-hidden="true">
+            <svg id="woojibiSvg" viewBox="0 0 100 116" width="82" height="95">
+              <defs>
+                <radialGradient id="eyeGrad" cx="35%" cy="30%" r="75%">
+                  <stop offset="0%" stop-color="#FF7A7A"/>
+                  <stop offset="48%" stop-color="#E12A3D"/>
+                  <stop offset="100%" stop-color="#8C0F1F"/>
+                </radialGradient>
+              </defs>
+
+              <ellipse class="shadow" cx="50" cy="109" rx="27" ry="6" fill="rgba(0,0,0,.30)"/>
+
+              <g id="woojibiRoot">
+
+                <!-- ===== NORMAL BODY ===== -->
+                <g id="bodyNormal">
+                  <g id="armsNormal">
+                    <ellipse cx="16" cy="72" rx="8" ry="11" fill="#FBFAFF" stroke="#D9D5EA" stroke-width="2" transform="rotate(-18 16 72)"/>
+                    <ellipse cx="84" cy="72" rx="8" ry="11" fill="#FBFAFF" stroke="#D9D5EA" stroke-width="2" transform="rotate(18 84 72)"/>
+                  </g>
+                  <ellipse cx="38" cy="100" rx="9" ry="6" fill="#F5F4FB" stroke="#D9D5EA" stroke-width="1.5"/>
+                  <ellipse cx="62" cy="100" rx="9" ry="6" fill="#F5F4FB" stroke="#D9D5EA" stroke-width="1.5"/>
+                  <path d="M50 29 C75 29 87 50 87 68 C87 91 70 101 50 101 C30 101 13 91 13 68 C13 50 25 29 50 29 Z" fill="#FBFAFF" stroke="#DAD6EC" stroke-width="2.5"/>
+
+                  <path d="M29 32 L33 23 L36 30 L40 21" stroke="#4A4550" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M60 30 L64 20 L68 28 L72 22" stroke="#4A4550" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+                  <g class="eyes eyes-normal">
+                    <ellipse cx="35" cy="59" rx="14" ry="15" fill="url(#eyeGrad)"/>
+                    <ellipse cx="65" cy="59" rx="14" ry="15" fill="url(#eyeGrad)"/>
+                    <ellipse cx="30" cy="53" rx="4" ry="5" fill="#fff" opacity=".85"/>
+                    <ellipse cx="60" cy="53" rx="4" ry="5" fill="#fff" opacity=".85"/>
+                  </g>
+                  <g class="eyes eyes-happy">
+                    <path d="M23 60 Q35 48 47 60" stroke="#8C0F1F" stroke-width="5" fill="none" stroke-linecap="round"/>
+                    <path d="M53 60 Q65 48 77 60" stroke="#8C0F1F" stroke-width="5" fill="none" stroke-linecap="round"/>
+                  </g>
+                  <g class="eyes eyes-dazed">
+                    <ellipse cx="35" cy="59" rx="13" ry="14" fill="url(#eyeGrad)"/>
+                    <ellipse cx="65" cy="59" rx="13" ry="14" fill="url(#eyeGrad)"/>
+                    <path d="M29 53 q3 -4 6 0 q3 4 6 0" stroke="#3A0F14" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+                    <path d="M59 53 q3 -4 6 0 q3 4 6 0" stroke="#3A0F14" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+                  </g>
+                  <g class="eyes eyes-flat">
+                    <rect x="24" y="56" width="22" height="5" rx="2.5" fill="#8C0F1F"/>
+                    <rect x="54" y="56" width="22" height="5" rx="2.5" fill="#8C0F1F"/>
+                  </g>
+
+                  <path class="mouth mouth-neutral" d="M42 82 Q50 85 58 82" stroke="#3A3550" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <g class="mouth mouth-grin">
+                    <path d="M39 79 Q50 88 63 77" stroke="#3A3550" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M47 83 L49.5 88 L52 83 Z" fill="#fff"/>
+                  </g>
+                  <path class="mouth mouth-open" d="M50 78 a7 8 0 1 0 0.1 0 Z" fill="#7A2530" stroke="#3A3550" stroke-width="2"/>
+                  <path class="mouth mouth-frown" d="M40 86 Q50 78 60 86" stroke="#3A3550" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <path class="mouth mouth-flat" d="M42 82 L58 82" stroke="#3A3550" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <path class="mouth mouth-wavy" d="M40 82 q4 -5 8 0 q4 5 8 0 q4 -5 8 0" stroke="#3A3550" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+
+                  <g class="ov ov-soot">
+                    <ellipse cx="42" cy="70" rx="5" ry="4" fill="#2A2A2A" opacity=".55" transform="rotate(-10 42 70)"/>
+                    <ellipse cx="60" cy="74" rx="6" ry="4.5" fill="#2A2A2A" opacity=".5" transform="rotate(12 60 74)"/>
+                    <ellipse cx="50" cy="90" rx="8" ry="4" fill="#2A2A2A" opacity=".4"/>
+                  </g>
+                  <g class="ov ov-soot-small">
+                    <ellipse cx="30" cy="30" rx="3" ry="2" fill="#2A2A2A" opacity=".5"/>
+                    <ellipse cx="66" cy="29" rx="3" ry="2" fill="#2A2A2A" opacity=".5"/>
+                  </g>
+                  <g class="ov ov-cover">
+                    <ellipse cx="30" cy="88" rx="7" ry="5" fill="var(--cover-color,#F0F0F0)" opacity=".85"/>
+                    <ellipse cx="50" cy="94" rx="9" ry="6" fill="var(--cover-color,#F0F0F0)" opacity=".85"/>
+                    <ellipse cx="68" cy="86" rx="7" ry="5" fill="var(--cover-color,#F0F0F0)" opacity=".85"/>
+                    <ellipse cx="42" cy="80" rx="5" ry="4" fill="var(--cover-color,#F0F0F0)" opacity=".7"/>
+                  </g>
+                  <g class="ov ov-tint">
+                    <path d="M50 29 C75 29 87 50 87 68 C87 91 70 101 50 101 C30 101 13 91 13 68 C13 50 25 29 50 29 Z" fill="var(--tint-color,#7ABA4A)" opacity=".35"/>
+                  </g>
+                  <g class="ov ov-sweat">
+                    <path d="M74 44 C77 48 78 51 76 53 a3 3 0 1 1 -3 -3 C73 48 74 46 74 44 Z" fill="#7EC8E3" stroke="#3DA8D8" stroke-width="1"/>
+                  </g>
+                </g>
+
+                <!-- ===== FROG BODY ===== -->
+                <g id="bodyFrog" style="display:none">
+                  <ellipse cx="50" cy="103" rx="16" ry="6" fill="#5A9A3A"/>
+                  <path d="M50 46 C74 46 86 64 86 78 C86 96 70 103 50 103 C30 103 14 96 14 78 C14 64 26 46 50 46 Z" fill="#7ABA4A" stroke="#5A9A3A" stroke-width="2.5"/>
+                  <ellipse cx="30" cy="42" rx="13" ry="13" fill="#7ABA4A" stroke="#5A9A3A" stroke-width="2.5"/>
+                  <ellipse cx="70" cy="42" rx="13" ry="13" fill="#7ABA4A" stroke="#5A9A3A" stroke-width="2.5"/>
+                  <ellipse cx="30" cy="40" rx="8" ry="9" fill="url(#eyeGrad)"/>
+                  <ellipse cx="70" cy="40" rx="8" ry="9" fill="url(#eyeGrad)"/>
+                  <ellipse cx="27" cy="36" rx="2.4" ry="3" fill="#fff" opacity=".85"/>
+                  <ellipse cx="67" cy="36" rx="2.4" ry="3" fill="#fff" opacity=".85"/>
+                  <path d="M36 82 Q50 90 64 82" stroke="#3A5A28" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <path class="tongue" d="M50 85 L50 95" stroke="#E86B8A" stroke-width="5" fill="none" stroke-linecap="round" style="opacity:0; transform:scaleY(0); transform-box:fill-box; transform-origin:50% 0%;"/>
+                  <ellipse cx="20" cy="98" rx="7" ry="5" fill="#7ABA4A" stroke="#5A9A3A" stroke-width="2"/>
+                  <ellipse cx="80" cy="98" rx="7" ry="5" fill="#7ABA4A" stroke="#5A9A3A" stroke-width="2"/>
+                </g>
+
+                <!-- ===== PIG BODY ===== -->
+                <g id="bodyPig" style="display:none">
+                  <path d="M50 33 C76 33 88 52 88 70 C88 92 71 102 50 102 C29 102 12 92 12 70 C12 52 24 33 50 33 Z" fill="#F5B8C4" stroke="#D98CA0" stroke-width="2.5"/>
+                  <path d="M20 40 L14 26 L28 34 Z" fill="#F5B8C4" stroke="#D98CA0" stroke-width="2"/>
+                  <path d="M80 40 L86 26 L72 34 Z" fill="#F5B8C4" stroke="#D98CA0" stroke-width="2"/>
+                  <ellipse cx="35" cy="59" rx="10" ry="11" fill="url(#eyeGrad)"/>
+                  <ellipse cx="65" cy="59" rx="10" ry="11" fill="url(#eyeGrad)"/>
+                  <ellipse cx="31" cy="54" rx="3" ry="3.6" fill="#fff" opacity=".85"/>
+                  <ellipse cx="61" cy="54" rx="3" ry="3.6" fill="#fff" opacity=".85"/>
+                  <ellipse cx="50" cy="82" rx="13" ry="10" fill="#F0A0B4" stroke="#D98CA0" stroke-width="2"/>
+                  <ellipse cx="44" cy="82" rx="2.4" ry="3.4" fill="#B96A80"/>
+                  <ellipse cx="56" cy="82" rx="2.4" ry="3.4" fill="#B96A80"/>
+                  <path class="tail" d="M85 78 q8 -2 6 -10 q-2 -6 4 -6" stroke="#D98CA0" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                  <ellipse cx="20" cy="98" rx="7" ry="5" fill="#F5B8C4" stroke="#D98CA0" stroke-width="2"/>
+                  <ellipse cx="80" cy="98" rx="7" ry="5" fill="#F5B8C4" stroke="#D98CA0" stroke-width="2"/>
+                </g>
+
+              </g>
+            </svg>
+            <div class="woojibi-fx" id="woojibiFx"></div>
+          </div>
+          <div class="flood-layer" id="floodLayer"></div>
+          <div class="fire-alarm-station" id="fireAlarmStation">
+            <div class="fire-alarm-box">
+              <span class="fire-alarm-label">FIRE</span>
+              <div class="fire-alarm-handle">
+                <span class="handle-bar"></span>
+                <span class="handle-stem"></span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="beaker-wrap" id="beakerWrap">
+              <div class="beaker-neck"></div>
+              <div class="beaker-body" id="beakerBody">
+                <div class="liquid" id="liquid"></div>
+                <div class="powder-mound" id="powderMound"></div>
+                <div class="chunk-layer" id="chunkLayer"></div>
+                <span class="idle-bubble"></span>
+                <span class="idle-bubble"></span>
+                <span class="idle-bubble"></span>
+                <div class="fx-layer" id="fxLayer"></div>
+                <div class="flash-overlay" id="flashOverlay"></div>
+              </div>
+              <div class="overflow-layer" id="overflowLayer">
+                <span class="overflow-stream"></span>
+                <span class="overflow-stream"></span>
+                <span class="overflow-stream"></span>
+                <span class="overflow-stream"></span>
+                <span class="overflow-puddle"></span>
+              </div>
+            </div>
+            <p class="beaker-label" id="beakerLabel">empty</p>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div>
+            <p class="field-label">Selected</p>
+            <div class="chips" id="chips"><span class="chips-empty">Nothing in the beaker yet.</span></div>
+          </div>
+
+          <div>
+            <p class="field-label">Heat</p>
+            <div class="heat-row">
+              <button class="heat-btn" data-heat="cool">❄ Cool</button>
+              <button class="heat-btn" data-heat="warm">☀ Warm</button>
+              <button class="heat-btn" data-heat="hot">🔥 Hot</button>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="combine-btn" id="combineBtn" disabled>Combine!</button>
+            <button class="reset-btn" id="resetBtn">Reset beaker</button>
+          </div>
+          <p class="hint" id="hint"></p>
+          <p class="lock-notice" id="lockNotice">Woojibi's a little busy right now...</p>
+        </div>
+      </div>
+
+      <div class="result" id="result">
+        <div class="result-top">
+          <span class="result-badge" id="resultBadge">TYPE</span>
+          <button class="result-close" id="resultClose" aria-label="Dismiss">✕</button>
+        </div>
+        <h3 class="result-name" id="resultName">—</h3>
+        <p class="result-msg" id="resultMsg">—</p>
+      </div>
+
+      <button class="notebook-toggle" id="notebookToggle">🧪 show dev notebook (all known combos)</button>
+      <div class="notebook" id="notebook"></div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const INGREDIENTS = [
+    {id:'copper', name:'Copper', code:'Cu', cat:'metal', state:'solid', color:'#C87F4A'},
+    {id:'tin', name:'Tin', code:'Sn', cat:'metal', state:'solid', color:'#B8BDC4'},
+    {id:'iron', name:'Iron', code:'Fe', cat:'metal', state:'solid', color:'#5B5F66'},
+    {id:'zinc', name:'Zinc', code:'Zn', cat:'metal', state:'solid', color:'#8FA3AD'},
+    {id:'gold', name:'Gold', code:'Au', cat:'metal', state:'solid', color:'#E8B94D'},
+    {id:'mercury', name:'Mercury', code:'Hg', cat:'metal', state:'liquid', color:'#B8C4CC'},
+    {id:'sodium', name:'Sodium', code:'Na', cat:'metal', state:'solid', color:'#D8DADE'},
+    {id:'silver', name:'Silver', code:'Ag', cat:'metal', state:'solid', color:'#E8E8ED'},
+    {id:'magnesium', name:'Magnesium', code:'Mg', cat:'metal', state:'solid', color:'#C2C6BA'},
+    {id:'aluminum', name:'Aluminum', code:'Al', cat:'metal', state:'solid', color:'#9BA5AC'},
+
+    {id:'hcl', name:'Hydrochloric Acid', code:'HCl', cat:'reagent', state:'liquid', color:'#C9E77A'},
+    {id:'h2so4', name:'Sulfuric Acid', code:'H2SO4', cat:'reagent', state:'liquid', color:'#E8D24D'},
+    {id:'vinegar', name:'Vinegar', code:'AcOH', cat:'reagent', state:'liquid', color:'#E8C97A'},
+    {id:'lye', name:'Lye', code:'NaOH', cat:'reagent', state:'powder', color:'#D8E8F0'},
+    {id:'bakingsoda', name:'Baking Soda', code:'NaHCO3', cat:'reagent', state:'powder', color:'#F0EDE5'},
+    {id:'ammonia', name:'Ammonia', code:'NH3', cat:'reagent', state:'liquid', color:'#B8D8F0'},
+    {id:'bleach', name:'Bleach', code:'NaOCl', cat:'reagent', state:'liquid', color:'#E0F0C9'},
+    {id:'sulfur', name:'Sulfur', code:'S', cat:'reagent', state:'powder', color:'#F0D848'},
+    {id:'charcoal', name:'Charcoal', code:'C', cat:'reagent', state:'powder', color:'#4A4A4A'},
+    {id:'saltpeter', name:'Potassium Nitrate', code:'KNO3', cat:'reagent', state:'powder', color:'#EDEDED'},
+    {id:'sugar', name:'Sugar', code:'Suc', cat:'reagent', state:'powder', color:'#FFF8E8'},
+    {id:'salt', name:'Salt', code:'NaCl', cat:'reagent', state:'powder', color:'#F5F5F5'},
+    {id:'water', name:'Water', code:'H2O', cat:'reagent', state:'liquid', color:'#7EC8E3'},
+    {id:'hno3', name:'Nitric Acid', code:'HNO3', cat:'reagent', state:'liquid', color:'#E8A860'},
+
+    {id:'moonpetal', name:'Moonpetal Extract', code:'MPx', cat:'fantasy', state:'liquid', color:'#C9A8E8'},
+    {id:'dragonpepper', name:'Dragon Pepper Extract', code:'DPx', cat:'fantasy', state:'liquid', color:'#E8543D'},
+    {id:'trollsnot', name:'Troll Snot', code:'TrS', cat:'fantasy', state:'liquid', color:'#7ABA4A'},
+    {id:'unicorntears', name:'Unicorn Tears', code:'UnT', cat:'fantasy', state:'liquid', color:'#F0A8D8'},
+    {id:'starjelly', name:'Star Jelly', code:'StJ', cat:'fantasy', state:'solid', color:'#F5E8A8'},
+    {id:'glowworm', name:'Glowworm Juice', code:'GwJ', cat:'fantasy', state:'liquid', color:'#C8F03D'},
+    {id:'swampooze', name:'Swamp Ooze', code:'SwO', cat:'fantasy', state:'liquid', color:'#5A6B3D'},
+  ];
+
+  const RECIPES = [
+    {ids:['copper','tin'], heat:'hot', name:'Bronze', type:'alloy', color:'#C9861B', fx:'glow',
+      msg:"The copper and tin fuse into gleaming bronze — a genuine copper-tin alloy (Cu + Sn). Woojibi admires his reflection in it immediately.",
+      wrong:"Warm metal, unimpressive results. Bronze needs it properly HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['hcl','lye'], heat:'any', name:'Foaming Catastrophe', type:'danger', color:'#F0F0F0', fx:'foam',
+      msg:"Strong acid meets strong base in a furious foaming eruption — sodium chloride and water is all that's technically left behind (HCl + NaOH → NaCl + H2O). Woojibi vanishes under the bubbles — a hand pokes out to give a thumbs up.",
+      reaction:{pose:'flee', overlay:'ov-cover', overlayColor:'#F0F0F0'}},
+
+    {ids:['bakingsoda','vinegar'], heat:'cool', name:'Volcano Foam', type:'reaction', color:'#FFB347', fx:'foam',
+      msg:"A cheerful orange foam volcano erupts over the rim — carbon dioxide gas (CO2) doing all the work, alongside sodium acetate and water. Woojibi's favorite trick, every single time.",
+      wrong:"Heat just flattens the fizz. This one wants it COOL.",
+      reaction:{pose:'delighted', overlay:'ov-cover', overlayColor:'#FFB347'}},
+
+    {ids:['sodium','water'], heat:'any', name:'Sodium Pop', type:'mishap', color:'#FF6B35', fx:'spark',
+      msg:"POP! The sodium skitters across the water, hissing and sparking as it forms sodium hydroxide (NaOH) and hydrogen gas — the hydrogen's what just went pop. Woojibi's eyebrows are noticeably shorter now.",
+      reaction:{pose:'flinch', overlay:'ov-soot-small'}},
+
+    {ids:['sugar','h2so4'], heat:'warm', name:'Carbon Snake', type:'reaction', color:'#2B2B2B', fx:'smoke',
+      msg:"A writhing black carbon column rises hissing out of the beaker — the sulfuric acid ripping every water molecule straight out of the sugar (C12H22O11), leaving pure carbon behind. Woojibi has already named it Steve.",
+      wrong:"Nothing rises from the mix yet. Try WARM.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['iron','water'], heat:'cool', name:'Rust', type:'anticlimax', color:'#B5651D', fx:'none', noDissolve:true,
+      msg:"...nothing happens. ...Still nothing. Okay, technically it's slowly forming iron oxide — Fe2O3, rust — just glacially. Riveting stuff.",
+      wrong:"Warming it just boils off the water. Rust prefers it slow and COOL.",
+      reaction:{pose:'deadpan'}},
+
+    {ids:['zinc','copper','vinegar'], heat:'any', name:'Tiny Battery', type:'reaction', color:'#3DE0FF', fx:'spark',
+      msg:"A small jolt of current crackles between the metals — a genuine galvanic cell, zinc oxidizing (Zn → Zn2+ + 2e-) and pushing electrons toward the copper. A lightbulb prop flickers over Woojibi's head.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['gold','mercury'], heat:'warm', name:'Amalgam', type:'mishap', color:'#D8C060', fx:'smoke',
+      msg:"The gold dissolves smoothly into the mercury, forming a gold-mercury amalgam (Au-Hg). Woojibi coughs out one tiny cartoon skull. He's fine. Probably.",
+      wrong:"The two metals just sit there, unimpressed. Try WARM.",
+      reaction:{pose:'flinch', overlay:'ov-sweat'}},
+
+    {ids:['sulfur','charcoal','saltpeter'], heat:'hot', name:'BANG!', type:'explosion', color:'#1A1A1A', fx:'explosion',
+      msg:"BOOM! Textbook gunpowder chemistry — potassium nitrate, sulfur, and carbon collapsing into potassium sulfide, nitrogen, and carbon dioxide (2KNO3 + S + 3C → K2S + N2 + 3CO2) in one very fast instant. Woojibi emerges soot-faced and grinning ear to ear.",
+      wrong:"It just sits there, un-ignited. This mix needs it properly HOT.",
+      reaction:{pose:'knockback', overlay:'ov-soot'}},
+
+    {ids:['ammonia','bleach'], heat:'any', name:'Noxious Cloud', type:'danger', color:'#8FBF3D', fx:'smoke',
+      msg:"A nasty green cloud billows out — chloramine gas (NH2Cl), and it is exactly as toxic as it sounds. Woojibi turns faintly green and sprints for the door. Never mix these at home.",
+      reaction:{pose:'flee', overlay:'ov-tint', overlayColor:'#8FBF3D'}},
+
+    {ids:['salt','water'], heat:'cool', name:'Ice', type:'anticlimax', color:'#BEE3F5', fx:'glow',
+      msg:"It freezes into a neat little block of ice — chemically speaking, the exciting new compound here is H2O. Solid H2O. Woojibi looks personally offended by how normal that was.",
+      wrong:"It just stays water. Needs it COOL to freeze.",
+      reaction:{pose:'deadpan'}},
+
+    {ids:['iron','sulfur'], heat:'hot', name:'Iron Sulfide', type:'mishap', color:'#6B5F3D', fx:'smoke',
+      msg:"Iron and sulfur fuse into iron sulfide (Fe + S → FeS) and release a world-class rotten-egg stench. Woojibi clamps his nose shut.",
+      wrong:"They just sit next to each other, unreactive. Needs it HOT to fuse.",
+      reaction:{pose:'flinch', overlay:'ov-sweat'}},
+
+    {ids:['moonpetal','glowworm'], heat:'cool', name:'Luminous Levitation Tonic', type:'potion', color:'#C8F0A8', fx:'glow',
+      msg:"The tonic glows softly — and every nearby jar starts to float! Woojibi grabs one before it drifts out the window.",
+      wrong:"It glows a little, but nothing floats yet. This potion wants it COOL.",
+      reaction:{pose:'sip'}},
+
+    {ids:['dragonpepper','trollsnot'], heat:'hot', name:'Belch of Fire', type:'potion', color:'#E8543D', fx:'explosion',
+      msg:"One sip and Woojibi lets out a full cartoon fireball belch, scorching his own eyebrows. Again.",
+      wrong:"Just spicy troll snot. Underwhelming. Needs it HOT.",
+      reaction:{pose:'knockback', overlay:'ov-soot'}},
+
+    {ids:['unicorntears','starjelly'], heat:'warm', name:'Shrink Tonic', type:'potion', color:'#F0C8E0', fx:'glow',
+      msg:"The tonic doesn't ask which jar — Woojibi shrinks right down to thimble size before he can stop it. He looks delighted and slightly worried, in that order.",
+      wrong:"It shimmers, but nothing shrinks. Needs it WARM.",
+      special:'shrink'},
+
+    {ids:['swampooze','starjelly'], heat:'cool', name:'Growth Tonic', type:'potion', color:'#8FD966', fx:'glow',
+      msg:"The tonic does the exact opposite of what you'd expect from the goo — Woojibi grows to double his size, ducking to avoid bumping the shelf, absolutely delighted about it.",
+      wrong:"It bubbles a little, but nothing grows. This one wants it COOL.",
+      special:'grow'},
+
+    {ids:['swampooze','trollsnot'], heat:'cool', name:'Sticky Doom Goo', type:'potion', color:'#5A6B3D', fx:'foam',
+      msg:"A thick, sticky green goo oozes out — and glues Woojibi's own sleeve to the table.",
+      wrong:"It stays runny and useless warm. Needs it COOL to get properly sticky.",
+      reaction:{pose:'flinch', overlay:'ov-cover', overlayColor:'#5A6B3D'}},
+
+    {ids:['swampooze','glowworm'], heat:'cool', name:'Frog Tonic', type:'potion', color:'#7FBF4A', fx:'glow',
+      msg:"Murky light bubbles up. Woojibi shrinks, skin turns slick and green — he's a small, deeply offended frog for a few seconds.",
+      wrong:"Just a dim swampy glow. This one wants it COOL.",
+      transform:'frog'},
+
+    {ids:['starjelly','dragonpepper'], heat:'warm', name:'Pig Tonic', type:'potion', color:'#F0A8A0', fx:'glow',
+      msg:"Sweet meets fiery and — inexplicably — Woojibi sprouts a curly tail and a snout. He seems delighted about it.",
+      wrong:"Smells promising, looks like nothing. Needs it WARM.",
+      transform:'pig'},
+
+    {ids:['zinc','hcl'], heat:'cool', name:'Squeaky Pop Gas', type:'reaction', color:'#CFE8F0', fx:'spark',
+      msg:"The zinc dissolves in a fierce stream of bubbles, forming zinc chloride (ZnCl2) and hydrogen gas. Woojibi holds a lit match to the mouth of the flask — a satisfying squeaky pop confirms: H2.",
+      wrong:"The bubbles stay lazy and small. This one wants it COOL to really get going.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['copper','h2so4'], heat:'hot', name:'Blue Vitriol', type:'reaction', color:'#1F5FA8', fx:'glow',
+      msg:"The copper dissolves into a brilliant blue solution — copper sulfate, CuSO4, quite literally 'blue vitriol' by its old name. Woojibi holds the flask up to the light, thoroughly pleased with himself.",
+      wrong:"The copper just barely tints the acid. Needs it properly HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['tin','hcl'], heat:'warm', name:'Lazy Fizz', type:'anticlimax', color:'#C7CDD6', fx:'none', noDissolve:true,
+      msg:"A few half-hearted bubbles drift up — tin chloride, SnCl2, forming at an absolutely glacial pace. Woojibi waits. And waits. Eventually he just writes 'inconclusive' in his notebook and walks away.",
+      wrong:"Not even the lazy bubbles show up cold. Try WARM.",
+      reaction:{pose:'deadpan'}},
+
+    {ids:['sugar','saltpeter'], heat:'hot', name:'Sugar Smoke Screen', type:'mishap', color:'#D8D8D8', fx:'smoke',
+      msg:"A billowing wall of white smoke rolls off the beaker — mostly potassium carbonate (K2CO3) particulates from the burning sugar-nitrate mix, thick enough to finally trip the smoke detector. Woojibi yanks the fire alarm and vanishes into the cloud, coughing dramatically for effect.",
+      wrong:"It just smells sweet and does nothing. Needs it properly HOT.",
+      special:'evacuate', alarm:true},
+
+    {ids:['bleach','vinegar'], heat:'any', name:"Yet Another Thing You Shouldn't Mix", type:'danger', color:'#D8E0A0', fx:'smoke',
+      msg:"A sharp, sour gas billows out — chlorine gas (Cl2), released as the hypochlorite meets the acid. Woojibi's eyes go wide and he's out the door before the cloud even clears the rim. Seriously — never mix these at home either.",
+      reaction:{pose:'flee', overlay:'ov-tint', overlayColor:'#C9D848'}},
+
+    {ids:['lye','sugar'], heat:'warm', name:'Bitter Caramel Sludge', type:'mishap', color:'#5C3A1E', fx:'foam',
+      msg:"The sugar browns fast into a thick, bitter, faintly alkaline taffy — a genuinely complicated stew of caramelization byproducts, no tidy formula for this one. Woojibi tastes it out of curiosity and immediately regrets it.",
+      wrong:"It just sits there, granular and unimpressed. Needs it WARM.",
+      reaction:{pose:'flinch', overlay:'ov-cover', overlayColor:'#8B5A2B'}},
+
+    {ids:['gold','hcl'], heat:'any', name:'Too Noble to Care', type:'anticlimax', color:'#E8C97A', fx:'none', noDissolve:true,
+      msg:"The gold sits in the acid completely unbothered. Gold doesn't dissolve for just anything — Woojibi mutters something about needing aqua regia (a 3:1 mix of HCl and HNO3) and gives up.",
+      reaction:{pose:'deadpan'}},
+
+    {ids:['mercury','sulfur'], heat:'warm', name:'Vermillion Cinnabar', type:'reaction', color:'#A8172E', fx:'glow',
+      msg:"The two combine into a deep, brilliant red powder — mercury sulfide, HgS, the mineral cinnabar. Woojibi holds it up like a proud artist — this is basically paint pigment now.",
+      wrong:"They just sit next to each other, uncombined. Try WARM.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['zinc','sulfur'], heat:'hot', name:'Flash-Bang Zap', type:'explosion', color:'#F0F0E0', fx:'explosion',
+      msg:"A blinding white flash and a sharp crack! Zinc and sulfur slamming together into zinc sulfide, ZnS, is over in an instant. Woojibi blinks the spots out of his eyes, thrilled.",
+      wrong:"It just sits there, inert. This one needs it properly HOT to flash.",
+      reaction:{pose:'knockback', overlay:'ov-soot-small'}},
+
+    {ids:['charcoal','saltpeter'], heat:'warm', name:'Smoldering Fizzle', type:'anticlimax', color:'#8A8A80', fx:'smoke',
+      msg:"It smolders weakly and gives off a thin curl of smoke — carbon and potassium nitrate reacting, but slowly, with no sulfur around to complete the gunpowder trio. Something's clearly missing here.",
+      wrong:"Not even a curl of smoke shows up. Needs it WARM.",
+      reaction:{pose:'shrug'}},
+
+    {ids:['moonpetal','trollsnot'], heat:'cool', name:'Hiccup Tonic', type:'potion', color:'#C9A8C8', fx:'spark',
+      msg:"Woojibi hiccups — and a tiny bubble pops out of his mouth with each one. He can't stop for a solid minute.",
+      wrong:"Just a faint lavender fizz, no hiccups yet. Needs it COOL.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['unicorntears','dragonpepper'], heat:'hot', name:'Balloon Tonic', type:'potion', color:'#F5C8A0', fx:'glow',
+      msg:"Woojibi inflates like a balloon and rises helplessly toward the ceiling, squeaking the whole way up — then deflates with a flat raspberry noise and drifts back down.",
+      wrong:"He just feels a little bloated. Needs it HOT to really puff up.",
+      special:'balloon'},
+
+    {ids:['unicorntears','water'], heat:'cool', name:'Endless Pour', type:'potion', color:'#A8D8F0', fx:'glow',
+      msg:"The moment the tears touch the water, more water starts pouring in from nowhere — no tap, no pitcher, just unicorn magic — and it doesn't stop rising. It crests the rim and comes rushing over the sides. Woojibi bails before his boots get soaked, and doesn't come back until the flow finally quits on its own.",
+      wrong:"It just shimmers a little, completely ordinary otherwise. Needs it COOL to trigger the magic.",
+      special:'evacuate', overflow:true},
+
+    {ids:['copper','zinc'], heat:'hot', name:'Brass', type:'alloy', color:'#C9A227', fx:'glow',
+      msg:"The copper and zinc melt together into gleaming brass — a genuine copper-zinc alloy (Cu + Zn). Woojibi gives it a satisfied little polish with his sleeve.",
+      wrong:"They just sit there, unmelted and unimpressed. Brass needs it properly HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['charcoal','iron'], heat:'hot', name:'Steel', type:'alloy', color:'#8A8F98', fx:'glow',
+      msg:"The carbon works its way into the iron lattice, forming pockets of cementite (Fe3C) — and it comes out harder, stronger, and noticeably shinier. Woojibi taps it proudly against the table.",
+      wrong:"Nothing bonds at this temperature. Steel needs it properly HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['iron','zinc'], heat:'warm', name:'Galvanized Iron', type:'reaction', color:'#AEB8BF', fx:'glow',
+      msg:"A thin, even coat of metallic zinc settles over the iron — no new compound, just a sacrificial Zn layer standing between the iron and the world. Instant rust protection. Woojibi admires how much shinier it looks already.",
+      wrong:"The zinc won't coat evenly cold. Needs it WARM.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['ammonia','hcl'], heat:'any', name:'Fire Drill', type:'mishap', color:'#E8E8E0', fx:'smoke',
+      msg:"The two gases meet and instantly form a dense white fog of ammonium chloride, NH4Cl — and this time the smoke detector actually notices. Woojibi pulls the fire alarm on his way out the door, coughing theatrically the whole time.",
+      special:'evacuate', alarm:true},
+
+    {ids:['ammonia','copper'], heat:'warm', name:'Royal Blue Complex', type:'reaction', color:'#2A3FBF', fx:'glow',
+      msg:"The copper dissolves into a deep, saturated royal blue — the tetraamminecopper(II) complex, [Cu(NH3)4]2+. Woojibi holds it up to the light like he's showing off a gemstone.",
+      wrong:"It just tints pale and unremarkable. Needs it WARM.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['h2so4','water'], heat:'cool', name:'Slow and Steady Dilution', type:'reaction', color:'#E8D8A0', fx:'spark',
+      msg:"Woojibi adds the acid to the water slowly, drop by drop, just like he was taught — still just dilute H2SO4, no new compound, that's exactly the point. A little heat sizzles off, but nothing dramatic.",
+      wrong:"Rushing this releases a nasty jolt of heat. Slow down and try COOL.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['saltpeter','water'], heat:'warm', name:'Surprise Chill', type:'reaction', color:'#B8DCE8', fx:'glow',
+      msg:"The saltpeter dissolves into plain KNO3 (aq) — no new compound, just a textbook endothermic dissolution — and the beaker actually goes cold to the touch. Woojibi presses his cheek against the glass, delighted by the trick.",
+      wrong:"Nothing dissolves; it just sits there. Needs it WARM to start.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['sodium','sulfur'], heat:'hot', name:'Sodium Spark', type:'mishap', color:'#E8C84D', fx:'spark',
+      msg:"The sodium reacts fast with the sulfur, sparking and hissing its way to sodium sulfide, Na2S. Woojibi jumps back — both eyebrows still intact this time.",
+      wrong:"It just sits there, inert. Needs it properly HOT to kick off.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['copper','sulfur'], heat:'hot', name:'Blackened Copper', type:'reaction', color:'#2A2420', fx:'smoke',
+      msg:"The copper tarnishes to a dull black right before his eyes — copper sulfide, CuS, and a genuinely satisfying color change. Woojibi looks proud of the transformation.",
+      wrong:"The copper stays shiny and unbothered. Needs it properly HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['mercury','sodium'], heat:'warm', name:'Sodium Amalgam', type:'reaction', color:'#C0C4C8', fx:'smoke',
+      msg:"The sodium dissolves right into the mercury, forming a sodium amalgam (Na-Hg), fizzing faintly as it goes. Woojibi wipes his brow — mercury vapors are nothing to get casual about.",
+      wrong:"The sodium just floats there, unreactive. Needs it WARM.",
+      reaction:{pose:'flinch', overlay:'ov-sweat'}},
+
+    {ids:['h2so4','salt'], heat:'hot', name:'Historical Fumes', type:'reaction', color:'#DCE0C8', fx:'smoke',
+      msg:"The salt reacts with the acid and gives off a sharp, choking fume of hydrochloric acid gas (NaCl + H2SO4 → NaHSO4 + HCl) — this is genuinely how HCl used to be manufactured, a couple centuries ago. Woojibi looks unreasonably proud of the history lesson.",
+      wrong:"Nothing much happens at this temperature. Needs it properly HOT.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['zinc','h2so4'], heat:'warm', name:'Zinc Sulfate Fizz', type:'reaction', color:'#C4D4DC', fx:'foam',
+      msg:"Same trick, different acid — the zinc fizzes into zinc sulfate (ZnSO4) and hydrogen gas just as eagerly as it does with anything else. Woojibi's stopped being surprised by this one.",
+      wrong:"Nothing happens yet. Needs it WARM to get going.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['iron','hcl'], heat:'warm', name:'Ferrous Fizz', type:'reaction', color:'#A8C89A', fx:'foam',
+      msg:"The iron dissolves into the acid with a steady fizz, forming iron(II) chloride, FeCl2 — that's the faint pale-green tint. Woojibi watches the bubbles with quiet satisfaction.",
+      wrong:"Nothing much stirs at this temperature. Needs it WARM.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['copper','hcl'], heat:'any', name:'Unbothered', type:'anticlimax', color:'#C97A4A', fx:'none', noDissolve:true,
+      msg:"The copper just sits there in the acid — no reaction, no new compound, nothing. Some metals are too noble to bother dissolving in something this mild. Woojibi looks personally offended by the lack of drama.",
+      reaction:{pose:'shrug'}},
+
+    {ids:['mercury','water'], heat:'any', name:'Immiscible', type:'anticlimax', color:'#B0B4B8', fx:'none',
+      msg:"The mercury sinks straight to the bottom and just sits there — dense, shiny, and completely unmixed, no compound forms at all. Water and mercury want nothing to do with each other.",
+      reaction:{pose:'shrug'}},
+
+    {ids:['zinc','mercury'], heat:'cool', name:'Zinc Amalgam', type:'reaction', color:'#B8BCA8', fx:'glow',
+      msg:"The zinc dissolves smoothly into the mercury, forming a soft, malleable zinc amalgam (Zn-Hg). Woojibi pokes at it, delighted by the texture.",
+      wrong:"The zinc just sits there, unreactive. Needs it COOL, oddly enough — no heat required.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['h2so4','saltpeter'], heat:'hot', name:'Red Fuming Nitric Acid', type:'reaction', color:'#B8562A', fx:'smoke',
+      msg:"The reaction gives off sharp reddish fumes as nitric acid distills out (KNO3 + H2SO4 → HNO3 + KHSO4) — this is genuinely how it was made industrially for centuries, right up until more modern methods took over. Woojibi steps back from the fumes, impressed despite himself.",
+      wrong:"Nothing much happens at this temperature. Needs it properly HOT.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['hno3','copper'], heat:'hot', name:'Nitric Fury', type:'danger', color:'#3D8A6B', fx:'smoke',
+      msg:"The copper dissolves fast, throwing off harsh reddish-brown fumes as nitrogen dioxide (NO2) escapes and the solution turns deep blue-green — copper nitrate, Cu(NO3)2. Woojibi steps well back from this one; those fumes are genuinely nasty.",
+      wrong:"At this temperature it barely reacts at all. Needs it properly HOT.",
+      reaction:{pose:'flinch', overlay:'ov-sweat'}},
+
+    {ids:['hno3','silver'], heat:'warm', name:'Silver Nitrate Synthesis', type:'reaction', color:'#EDEDF0', fx:'smoke',
+      msg:"The silver dissolves cleanly with a faint hiss of nitrogen oxide fumes, leaving a clear solution — silver nitrate, AgNO3. Woojibi seems almost disappointed by how tidy this one is.",
+      wrong:"Nothing dissolves yet at this temperature. Needs it WARM.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['hno3','iron'], heat:'any', name:'Passivated', type:'anticlimax', color:'#8A8580', fx:'none', noDissolve:true,
+      msg:"The iron fizzes for about half a second — then a thin oxide layer (Fe2O3) forms on the surface and shuts the whole reaction down. Passivation, and a genuinely surprising one. Woojibi pokes it, confused it isn't still fizzing.",
+      reaction:{pose:'shrug'}},
+
+    {ids:['silver','sulfur'], heat:'warm', name:'Tarnish', type:'reaction', color:'#2E2A28', fx:'smoke',
+      msg:"The silver dulls to a blackish tarnish right before his eyes — silver sulfide, Ag2S. This is exactly why grandma's silverware needs polishing. Woojibi looks unreasonably betrayed by the color change.",
+      wrong:"It stays bright and untarnished. Needs it WARM to speed things along.",
+      reaction:{pose:'deadpan'}},
+
+    {ids:['silver','hcl'], heat:'any', name:'Noble Again', type:'anticlimax', color:'#DCDCE0', fx:'none', noDissolve:true,
+      msg:"The silver just sits there, completely unreactive — like gold and copper before it, it's simply too noble to bother dissolving in plain hydrochloric acid. Woojibi's starting to see a pattern.",
+      reaction:{pose:'shrug'}},
+
+    {ids:['magnesium','hcl'], heat:'warm', name:'Aggressive Fizz', type:'reaction', color:'#D8E4E8', fx:'foam',
+      msg:"The magnesium reacts hard and fast — noticeably more vigorous than zinc or iron ever managed. Magnesium chloride, MgCl2, and a stream of hydrogen gas that doesn't quit. Woojibi actually takes a step back this time.",
+      wrong:"Barely a bubble at this temperature. Needs it WARM to really take off.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['magnesium','water'], heat:'hot', name:'Basically Milk of Magnesia', type:'reaction', color:'#E8E8E0', fx:'smoke',
+      msg:"Cold, this metal ignores water completely — but hot, it slowly reacts to form magnesium hydroxide, Mg(OH)2, plus a trickle of hydrogen gas. Congratulations, Woojibi: you've made the active ingredient in milk of magnesia.",
+      wrong:"Cold water, nothing happens — magnesium's famously lazy about it until you bring the heat. Needs it HOT.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['magnesium','sulfur'], heat:'hot', name:'Magnesium Flare', type:'explosion', color:'#4A4A48', fx:'explosion',
+      msg:"The moment it catches, magnesium does what magnesium does best — an intensely bright white flash, almost too much to look at, leaving behind a crumble of magnesium sulfide, MgS. Woojibi blinks the afterimage out of his eyes, thrilled.",
+      wrong:"It just sits there, stubbornly unlit. Needs it properly HOT to ignite.",
+      reaction:{pose:'knockback', overlay:'ov-soot-small'}},
+
+    {ids:['aluminum','lye'], heat:'warm', name:'Drain-Cleaner Chemistry', type:'reaction', color:'#DCE0DC', fx:'foam',
+      msg:"Aluminum doesn't need an acid to fizz — strong base works just as well. It dissolves fast, releasing hydrogen gas and forming sodium aluminate, NaAl(OH)4. This is genuinely part of how some drain cleaners work. Woojibi looks mildly betrayed that acid isn't required after all.",
+      wrong:"Nothing happens yet at this temperature. Needs it WARM to kick off.",
+      reaction:{pose:'flinch'}},
+
+    {ids:['aluminum','hcl'], heat:'warm', name:'One More Fizz', type:'reaction', color:'#E8E0D0', fx:'foam',
+      msg:"Aluminum joins the long list of metals that fizz enthusiastically in acid — forming aluminum chloride, AlCl3, and hydrogen gas. Woojibi barely looks up from his notebook anymore.",
+      wrong:"Not much happening yet. Needs it WARM to get going.",
+      reaction:{pose:'delighted'}},
+
+    {ids:['aluminum','iron'], heat:'hot', name:'Thermite', type:'explosion', color:'#FF8A3D', fx:'explosion',
+      msg:"This is thermite — technically it should be iron OXIDE doing the reacting (2Al + Fe2O3 → Al2O3 + 2Fe), not plain iron filings, but Woojibi's beaker doesn't seem to care about the details. A blinding white-hot flash, molten metal, and this time even Woojibi knows better than to stick around — he yanks the fire alarm and sprints for the door, scorched and grinning the whole way.",
+      wrong:"It just sits there, cold metal on cold metal. Needs it properly HOT to ignite.",
+      special:'evacuate', alarm:true},
+  ];
+
+  const TYPE_META = {
+    alloy:      {label:'ALLOY',      color:'#C8F03D'},
+    reaction:   {label:'REACTION',   color:'#3DE0FF'},
+    mishap:     {label:'MISHAP',     color:'#FFB347'},
+    danger:     {label:'DANGER',     color:'#FF4D6D'},
+    explosion:  {label:'BOOM',       color:'#FF4D6D'},
+    anticlimax: {label:'...RIVETING',color:'#A79FC9'},
+    potion:     {label:'POTION',     color:'#B88CF5'},
+    fizzle:     {label:'FIZZLE',     color:'#8A83A8'},
+  };
+
+  const FIZZLE_LINES = [
+    "Nothing happens. Woojibi taps the beaker impatiently.",
+    "A quiet fizzle. Not even a puff of smoke.",
+    "The mixture just... sits there. Deeply anticlimactic.",
+    "It smells faintly of disappointment.",
+    "Woojibi peers in, shrugs, and writes 'meh' in his notebook.",
+  ];
+
+  const MAX_SLOTS = 4;
+  const TRANSFORM_MS = 5000;
+  const byId = Object.fromEntries(INGREDIENTS.map(i => [i.id, i]));
+
+  const state = { selected: [], heat: null, activeTab: 'metal', locked: false };
+
+  // ---------- color utils ----------
+  function hexToRgb(hex){
+    const h = hex.replace('#','');
+    return { r: parseInt(h.substr(0,2),16), g: parseInt(h.substr(2,2),16), b: parseInt(h.substr(4,2),16) };
+  }
+  function rgbToHex(r,g,b){
+    return '#' + [r,g,b].map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+  }
+  function blendColors(hexes){
+    if(hexes.length === 0) return null;
+    const rgbs = hexes.map(hexToRgb);
+    const avg = rgbs.reduce((a,c) => ({r:a.r+c.r, g:a.g+c.g, b:a.b+c.b}), {r:0,g:0,b:0});
+    const n = rgbs.length;
+    return rgbToHex(avg.r/n, avg.g/n, avg.b/n);
+  }
+  function shadeColor(hex, percent){
+    const {r,g,b} = hexToRgb(hex);
+    const amt = Math.round(2.55*percent);
+    const clampV = v => Math.min(255, Math.max(0, v+amt));
+    return rgbToHex(clampV(r), clampV(g), clampV(b));
+  }
+  function clampNum(v, min, max){ return Math.min(max, Math.max(min, v)); }
+
+  // ---------- seeded random ----------
+  function hashStr(s){
+    let h = 0;
+    for(let i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) | 0; }
+    return h >>> 0;
+  }
+  function mulberry32(seed){
+    let a = seed;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function rockPoints(cx, cy, baseR, rnd, n){
+    n = n || 7;
+    const pts = [];
+    for(let i=0;i<n;i++){
+      const angle = (i/n) * Math.PI * 2;
+      const r = baseR * (0.72 + rnd()*0.42);
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r * 0.85;
+      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+    }
+    return pts.join(' ');
+  }
+
+  // ---------- sound manager ----------
+  const SoundManager = (function(){
+    let ctx = null;
+    let masterGain = null;
+    let muted = false;
+    let currentVolume = 0.55;
+    const lastPlayed = {};
+
+    function ensureCtx(){
+      if(!ctx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+        ctx = new AC();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = muted ? 0 : currentVolume;
+        masterGain.connect(ctx.destination);
+      }
+      if(ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    function setVolume(v){
+      currentVolume = v;
+      if(masterGain && !muted) masterGain.gain.value = v;
+    }
+    function setMuted(v){
+      muted = v;
+      if(masterGain) masterGain.gain.value = v ? 0 : currentVolume;
+    }
+    function gate(id, cooldown){
+      const now = performance.now();
+      if(now - (lastPlayed[id] || 0) < cooldown) return false;
+      lastPlayed[id] = now;
+      return true;
+    }
+    return {
+      ensureCtx, setVolume, setMuted, gate,
+      get master(){ return masterGain; }
+    };
+  })();
+
+  let noiseBufferCache = null;
+  function getNoiseBuffer(ctx){
+    if(noiseBufferCache) return noiseBufferCache;
+    const len = ctx.sampleRate * 1;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<len;i++) data[i] = Math.random()*2 - 1;
+    noiseBufferCache = buf;
+    return buf;
+  }
+
+  // -- low-level synth helpers --
+  function blip(freq, dur, wave, gain){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = wave || 'sine';
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.2, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  function blipSweep(freqStart, freqEnd, dur, wave, gain){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = wave || 'sine';
+    osc.frequency.setValueAtTime(freqStart, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(freqEnd, 20), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.2, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  function noisePop(ctx, dest, opts){
+    const buf = getNoiseBuffer(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const dur = opts.dur;
+    const off = Math.random() * Math.max(buf.duration - dur - 0.02, 0.01);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = opts.freqCenter;
+    bp.Q.value = 3;
+    const g = ctx.createGain();
+    const t0 = ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(opts.gain, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(bp); bp.connect(g); g.connect(dest);
+    src.start(t0, off, dur + 0.02);
+  }
+  function noiseSwell(ctx, dest, opts){
+    const buf = getNoiseBuffer(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = opts.filterFreq;
+    lp.Q.value = opts.Q || 0.8;
+    const g = ctx.createGain();
+    const t0 = ctx.currentTime;
+    const a = opts.attack || 0.03;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(opts.gain, t0 + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur);
+    src.connect(lp); lp.connect(g); g.connect(dest);
+    src.start(t0);
+    src.stop(t0 + opts.dur + 0.05);
+  }
+
+  // -- UI sounds --
+  function uiSelect(){ blip(760 + Math.random()*80, 0.07, 'triangle', 0.18); }
+  function uiDeselect(){ blipSweep(520, 340, 0.08, 'triangle', 0.16); }
+  function uiHeat(kind){
+    if(kind === 'cool') blipSweep(1200, 1600, 0.12, 'sine', 0.16);
+    else if(kind === 'warm') blip(480, 0.1, 'triangle', 0.18);
+    else {
+      blip(190, 0.12, 'square', 0.15);
+      const ctx = SoundManager.ensureCtx();
+      if(ctx) noisePop(ctx, SoundManager.master, {freqCenter: 2600, dur: 0.03, gain: 0.08});
+    }
+  }
+  function uiCombine(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    noisePop(ctx, SoundManager.master, {freqCenter: 700, dur: 0.04, gain: 0.16});
+    setTimeout(() => blip(150, 0.09, 'sine', 0.2), 15);
+  }
+  function uiReset(){ blipSweep(600, 220, 0.22, 'triangle', 0.18); }
+  function uiNotebook(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    noisePop(ctx, SoundManager.master, {freqCenter: 2600, dur: 0.06, gain: 0.1});
+  }
+  function uiResultClose(){ blip(420, 0.05, 'triangle', 0.14); }
+  function uiDenied(){
+    blip(220, 0.07, 'square', 0.14);
+    setTimeout(() => blip(180, 0.08, 'square', 0.14), 90);
+  }
+
+  // -- reaction sounds (tied to beaker fx types) --
+  function fizzBubbleSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    for(let i=0;i<10;i++){
+      setTimeout(() => noisePop(ctx, SoundManager.master, {
+        freqCenter: 1800 + Math.random()*2200, dur: 0.05 + Math.random()*0.05, gain: 0.12
+      }), i*35 + Math.random()*20);
+    }
+  }
+  function crackleSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    for(let i=0;i<8;i++){
+      setTimeout(() => noisePop(ctx, SoundManager.master, {
+        freqCenter: 3000 + Math.random()*3000, dur: 0.02 + Math.random()*0.02, gain: 0.14
+      }), i*28 + Math.random()*18);
+    }
+  }
+  function hissSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    noiseSwell(ctx, SoundManager.master, {filterFreq: 700, Q: 0.7, dur: 0.9, gain: 0.16});
+  }
+  function boomSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, t0);
+    osc.frequency.exponentialRampToValueAtTime(45, t0 + 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.6);
+    osc.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + 0.65);
+    noiseSwell(ctx, dest, {filterFreq: 1800, Q: 0.9, dur: 0.35, gain: 0.3, attack: 0.005});
+    setTimeout(() => {
+      const c2 = SoundManager.ensureCtx();
+      if(c2) noiseSwell(c2, SoundManager.master, {filterFreq: 900, Q: 1.4, dur: 0.4, gain: 0.14});
+    }, 80);
+  }
+  function chimeSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const t0 = ctx.currentTime;
+    [660, 990, 1320].forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine'; osc.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.18/(i+1), t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+      osc.connect(g); g.connect(dest);
+      osc.start(t0); osc.stop(t0 + 1.15);
+    });
+  }
+  function dudThudSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, t0);
+    osc.frequency.exponentialRampToValueAtTime(90, t0 + 0.18);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+    osc.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + 0.22);
+  }
+  function playReactionSound(fx){
+    if(!SoundManager.gate('reaction-fx', 260)) return;
+    if(fx === 'foam') fizzBubbleSound();
+    else if(fx === 'spark') crackleSound();
+    else if(fx === 'smoke') hissSound();
+    else if(fx === 'explosion') boomSound();
+    else if(fx === 'glow') chimeSound();
+    else if(fx === 'fizzle') dudThudSound();
+    // fx === 'none' -> intentional silence (Rust's "nothing happens" joke)
+  }
+
+  // -- Woojibi voice: organic, panicking-astromech "wooo" + squeal palette --
+  function playSyllable(ctx, dest, opts){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = opts.wave || 'triangle';
+    osc.frequency.setValueAtTime(opts.freqStart, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(opts.freqEnd, 40), t0 + opts.dur*0.7);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(opts.freqEnd*0.96, 40), t0 + opts.dur);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = opts.filterFreq || 2600;
+    filt.Q.value = 1.2;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(opts.gain || 0.28, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur);
+
+    osc.connect(filt); filt.connect(g); g.connect(dest);
+    osc.start(t0); osc.stop(t0 + opts.dur + 0.02);
+
+    if(opts.breathy){
+      const buf = getNoiseBuffer(ctx);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const off = Math.random() * (buf.duration - 0.2);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = (opts.freqStart + opts.freqEnd) / 2;
+      bp.Q.value = 2.5;
+      const ng = ctx.createGain();
+      const breathDur = Math.min(opts.dur, 0.18);
+      ng.gain.setValueAtTime(0.0001, t0);
+      ng.gain.exponentialRampToValueAtTime((opts.gain || 0.28) * 0.35, t0 + 0.015);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + breathDur);
+      src.connect(bp); bp.connect(ng); ng.connect(dest);
+      src.start(t0, off, breathDur + 0.02);
+    }
+  }
+  function voicePattern(mood){
+    const R = (a,b) => a + Math.random()*(b-a);
+    switch(mood){
+      case 'delighted':
+        return [
+          {freqStart:R(320,360), freqEnd:R(520,580), dur:0.16, wave:'triangle', gain:.30, filterFreq:2600, breathy:true},
+          {freqStart:R(520,580), freqEnd:R(680,760), dur:0.12, wave:'triangle', gain:.32, filterFreq:2800},
+        ];
+      case 'flinch':
+        return [
+          {freqStart:R(500,600), freqEnd:R(900,1050), dur:0.09, wave:'sawtooth', gain:.30, filterFreq:2400, breathy:true},
+        ];
+      case 'flee': {
+        const n = 4 + Math.floor(Math.random()*2);
+        return Array.from({length:n}, (_, i) => ({
+          freqStart:R(600,900), freqEnd:R(300,500), dur:0.09, wave:'sawtooth',
+          gain: .28 - i*0.02, filterFreq:2200, breathy:true
+        }));
+      }
+      case 'knockback':
+        return [
+          {freqStart:R(700,850), freqEnd:R(200,260), dur:0.34, wave:'sawtooth', gain:.34, filterFreq:2600, breathy:true},
+          {freqStart:R(240,280), freqEnd:R(180,210), dur:0.22, wave:'triangle', gain:.18, filterFreq:1200},
+        ];
+      case 'deadpan':
+        return [
+          {freqStart:260, freqEnd:250, dur:0.28, wave:'triangle', gain:.16, filterFreq:1400},
+        ];
+      case 'sip':
+        return [
+          {freqStart:R(420,460), freqEnd:R(320,350), dur:0.22, wave:'sine', gain:.22, filterFreq:1800, breathy:true},
+        ];
+      case 'shrug':
+        return [
+          {freqStart:R(340,380), freqEnd:R(520,560), dur:0.13, wave:'triangle', gain:.24, filterFreq:2200},
+          {freqStart:R(500,540), freqEnd:R(360,400), dur:0.15, wave:'triangle', gain:.20, filterFreq:2000},
+        ];
+      case 'frog':
+        return Array.from({length:3}, () => ({
+          freqStart:R(140,170), freqEnd:R(110,130), dur:0.11, wave:'square', gain:.24, filterFreq:900
+        }));
+      case 'pig':
+        return Array.from({length:2}, () => ({
+          freqStart:R(220,260), freqEnd:R(150,180), dur:0.13, wave:'sawtooth', gain:.28, filterFreq:1100, breathy:true
+        }));
+      case 'balloon':
+        return [
+          {freqStart:R(480,540), freqEnd:R(860,940), dur:0.55, wave:'sawtooth', gain:.20, filterFreq:3200, breathy:true},
+        ];
+      case 'evacuate':
+        return [
+          {freqStart:R(700,780), freqEnd:R(380,420), dur:0.18, wave:'square', gain:.26, filterFreq:2600, breathy:false},
+        ];
+      case 'shrink':
+        return [
+          {freqStart:R(600,680), freqEnd:R(1100,1300), dur:0.35, wave:'sawtooth', gain:.18, filterFreq:4000, breathy:true},
+        ];
+      case 'grow':
+        return [
+          {freqStart:R(260,300), freqEnd:R(90,120), dur:0.5, wave:'sawtooth', gain:.24, filterFreq:900, breathy:true},
+        ];
+      default:
+        return [{freqStart:400, freqEnd:400, dur:0.15, wave:'triangle', gain:.2, filterFreq:2000}];
+    }
+  }
+  function playWoojibiVoice(mood){
+    if(!SoundManager.gate('voice', 240)) return;
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    const dest = SoundManager.master;
+    const pattern = voicePattern(mood);
+    let t = 0;
+    pattern.forEach(syl => {
+      setTimeout(() => playSyllable(ctx, dest, syl), t*1000);
+      t += syl.dur + 0.02;
+    });
+  }
+
+  // ---------- swatch rendering (shelf jars) ----------
+  function swatchSVG(ing){
+    const c = ing.color;
+    if(ing.state === 'liquid'){
+      return `<svg class="swatch" viewBox="0 0 34 34" width="34" height="34">
+        <path d="M17 3 C24 13 28 20 28 24.5 A11 11 0 1 1 6 24.5 C6 20 10 13 17 3 Z" fill="${c}"/>
+        <ellipse cx="13" cy="19" rx="3.2" ry="4.4" fill="#fff" opacity=".35"/>
+      </svg>`;
+    }
+    if(ing.state === 'powder'){
+      const dark = shadeColor(c, -22);
+      return `<svg class="swatch" viewBox="0 0 34 34" width="34" height="34">
+        <ellipse cx="17" cy="23" rx="13" ry="7.5" fill="${c}"/>
+        <ellipse cx="17" cy="19" rx="10" ry="6" fill="${c}"/>
+        <circle cx="11" cy="20" r="1.4" fill="${dark}"/>
+        <circle cx="20" cy="17" r="1.1" fill="${dark}"/>
+        <circle cx="16" cy="23" r="1.2" fill="${dark}"/>
+        <circle cx="23" cy="22" r="1" fill="${dark}"/>
+        <circle cx="14" cy="16" r="1" fill="${dark}"/>
+        <ellipse cx="14" cy="16" rx="4" ry="2.4" fill="#fff" opacity=".25"/>
+      </svg>`;
+    }
+    const dark = shadeColor(c, -28);
+    const rnd = mulberry32(hashStr(ing.id));
+    const pts = rockPoints(17, 18, 12, rnd);
+    return `<svg class="swatch" viewBox="0 0 34 34" width="34" height="34">
+      <polygon points="${pts}" fill="${c}" stroke="${dark}" stroke-width="1.4" stroke-linejoin="round"/>
+      <ellipse cx="13" cy="13" rx="3.4" ry="2.2" fill="#fff" opacity=".3"/>
+    </svg>`;
+  }
+
+  // ---------- shelf ----------
+  const shelfGridEl = document.getElementById('shelfGrid');
+  function renderShelf(){
+    shelfGridEl.innerHTML = '';
+    INGREDIENTS.filter(i => i.cat === state.activeTab).forEach(ing => {
+      const btn = document.createElement('button');
+      btn.className = 'jar' + (state.selected.includes(ing.id) ? ' selected' : '');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', state.selected.includes(ing.id));
+      btn.innerHTML = `
+        ${swatchSVG(ing)}
+        <span class="code">${ing.code}</span>
+        <span class="name">${ing.name}</span>
+      `;
+      btn.addEventListener('click', () => toggleIngredient(ing.id));
+      shelfGridEl.appendChild(btn);
+    });
+  }
+
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if(!btn) return;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.activeTab = btn.dataset.cat;
+    renderShelf();
+  });
+
+  // ---------- selection ----------
+  function toggleIngredient(id){
+    if(state.locked) return;
+    const idx = state.selected.indexOf(id);
+    if(idx > -1){
+      state.selected.splice(idx, 1);
+      uiDeselect();
+    } else {
+      if(state.selected.length >= MAX_SLOTS){
+        showHint("Beaker's full! Remove something first.");
+        return;
+      }
+      state.selected.push(id);
+      uiSelect();
+    }
+    renderShelf();
+    renderBeaker();
+  }
+  function removeIngredient(id){
+    if(state.locked) return;
+    state.selected = state.selected.filter(x => x !== id);
+    uiDeselect();
+    renderShelf();
+    renderBeaker();
+  }
+
+  // ---------- beaker ----------
+  const chipsEl = document.getElementById('chips');
+  const slotCountEl = document.getElementById('slotCount');
+  const liquidEl = document.getElementById('liquid');
+  const moundEl = document.getElementById('powderMound');
+  const chunkLayerEl = document.getElementById('chunkLayer');
+  const beakerLabel = document.getElementById('beakerLabel');
+  const combineBtn = document.getElementById('combineBtn');
+  const woojibiEl = document.getElementById('woojibi');
+
+  function renderBeaker(){
+    slotCountEl.textContent = `${state.selected.length} / ${MAX_SLOTS}`;
+    combineBtn.disabled = state.locked || state.selected.length === 0;
+
+    const items = state.selected.map(id => byId[id]);
+    const liquids = items.filter(i => i.state === 'liquid');
+    const powders = items.filter(i => i.state === 'powder');
+    const solids  = items.filter(i => i.state === 'solid');
+
+    if(items.length === 0){
+      chipsEl.innerHTML = '<span class="chips-empty">Nothing in the beaker yet.</span>';
+      beakerLabel.textContent = 'empty';
+    } else {
+      chipsEl.innerHTML = '';
+      items.forEach(ing => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.innerHTML = `<span class="dot" style="background:${ing.color}"></span>${ing.code}
+          <button aria-label="Remove ${ing.name}">✕</button>`;
+        chip.querySelector('button').addEventListener('click', () => removeIngredient(ing.id));
+        chipsEl.appendChild(chip);
+      });
+      beakerLabel.textContent = items.map(i => i.name).join(' + ');
+    }
+
+    if(liquids.length){
+      liquidEl.style.height = Math.min(10 + liquids.length*15, 72) + '%';
+      liquidEl.style.background = blendColors(liquids.map(i => i.color));
+    } else {
+      liquidEl.style.height = '3%';
+      liquidEl.style.background = '#3A3260';
+    }
+
+    moundEl.style.transform = 'translateX(-50%)';
+    if(powders.length){
+      const blend = blendColors(powders.map(i => i.color));
+      const dark = shadeColor(blend, -22);
+      moundEl.style.width = Math.min(70 + powders.length*10, 140) + 'px';
+      moundEl.style.height = Math.min(10 + powders.length*8, 44) + 'px';
+      moundEl.style.background =
+        `radial-gradient(circle at 28% 22%, rgba(255,255,255,.35), transparent 42%),` +
+        `repeating-radial-gradient(circle at 4px 4px, ${dark} 0 2px, transparent 2.5px 7px),` +
+        `${blend}`;
+      moundEl.style.opacity = '1';
+    } else {
+      moundEl.style.width = '0px';
+      moundEl.style.height = '0px';
+      moundEl.style.opacity = '0';
+    }
+
+    chunkLayerEl.innerHTML = '';
+    const n = solids.length;
+    solids.forEach((ing, i) => {
+      const rnd = mulberry32(hashStr(ing.id));
+      const spacing = 100 / (n + 1);
+      const x = clampNum(spacing*(i+1) + (rnd()-0.5)*spacing*0.6, 10, 90);
+      const yJitter = 4 + rnd()*10;
+      const size = 24 + rnd()*14;
+      const rot = (rnd()-0.5)*34;
+      const dark = shadeColor(ing.color, -28);
+      const pts = rockPoints(size/2, size/2, size*0.42, rnd);
+      const wrap = document.createElement('div');
+      wrap.className = 'chunk';
+      wrap.style.left = x + '%';
+      wrap.style.bottom = yJitter + 'px';
+      wrap.style.transform = `translateX(-50%) rotate(${rot}deg)`;
+      wrap.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+          <polygon points="${pts}" fill="${ing.color}" stroke="${dark}" stroke-width="1.6" stroke-linejoin="round"/>
+          <ellipse cx="${size*0.36}" cy="${size*0.32}" rx="${size*0.16}" ry="${size*0.1}" fill="#fff" opacity=".3"/>
+        </svg>`;
+      chunkLayerEl.appendChild(wrap);
+    });
+
+    updateLeaning();
+  }
+
+  function dissolveSolids(){
+    chunkLayerEl.querySelectorAll('.chunk').forEach((el, i) => {
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = el.style.transform + ' scale(.3) translateY(6px)';
+      }, i*60);
+    });
+    if(moundEl.style.opacity !== '0'){
+      moundEl.style.opacity = '0';
+      moundEl.style.transform = 'translateX(-50%) scale(.4) translateY(6px)';
+    }
+  }
+
+  // ---------- heat ----------
+  document.querySelectorAll('.heat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.heat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.heat = btn.dataset.heat;
+      uiHeat(btn.dataset.heat);
+    });
+  });
+
+  // ---------- hint ----------
+  const hintEl = document.getElementById('hint');
+  let hintTimer = null;
+  function showHint(text){
+    uiDenied();
+    hintEl.textContent = text;
+    hintEl.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintEl.classList.remove('show'), 2600);
+  }
+
+  // ---------- matching ----------
+  function idsMatch(a, b){
+    if(a.length !== b.length) return false;
+    const as = [...a].sort(), bs = [...b].sort();
+    return as.every((v,i) => v === bs[i]);
+  }
+  function findRecipe(selectedIds){
+    return RECIPES.find(r => idsMatch(r.ids, selectedIds));
+  }
+
+  // ---------- beaker fx ----------
+  const beakerWrap = document.getElementById('beakerWrap');
+  const beakerBody = document.getElementById('beakerBody');
+  const fxLayer = document.getElementById('fxLayer');
+  const flashOverlay = document.getElementById('flashOverlay');
+  const woojibiFx = document.getElementById('woojibiFx');
+
+  function rand(min, max){ return Math.random() * (max - min) + min; }
+
+  function spawnParticles(kind, color, layer){
+    layer = layer || fxLayer;
+    const configs = {
+      foam:  { count:16, colorPool:[color, '#FFFFFF'], spread:70,  dur:1.0, sizeMin:6,  sizeMax:12, cls:'' },
+      spark: { count:14, colorPool:[color, '#FFE566'],  spread:90,  dur:0.7, sizeMin:3,  sizeMax:6,  cls:'spark' },
+      smoke: { count:10, colorPool:[color, '#888888'],  spread:60,  dur:1.4, sizeMin:10, sizeMax:20, cls:'smoke' },
+      explosion: { count:26, colorPool:[color,'#FF8A3D','#FFE566','#FF4D6D'], spread:120, dur:0.9, sizeMin:5, sizeMax:11, cls:'spark' },
+      poof: { count:14, colorPool:['#FFFFFF','#DDD8EE'], spread:46, dur:0.6, sizeMin:8, sizeMax:16, cls:'smoke' },
+    };
+    const cfg = configs[kind];
+    if(!cfg) return;
+    for(let i=0;i<cfg.count;i++){
+      const p = document.createElement('span');
+      p.className = 'particle' + (cfg.cls ? ' ' + cfg.cls : '');
+      const angle = rand(0, Math.PI*2);
+      const dist = rand(cfg.spread*0.4, cfg.spread);
+      const tx = Math.cos(angle) * dist;
+      const ty = Math.sin(angle) * dist - rand(10,40);
+      const size = rand(cfg.sizeMin, cfg.sizeMax);
+      const c = cfg.colorPool[Math.floor(Math.random()*cfg.colorPool.length)];
+      p.style.setProperty('--p-color', c);
+      p.style.setProperty('--tx', tx.toFixed(1)+'px');
+      p.style.setProperty('--ty', ty.toFixed(1)+'px');
+      p.style.setProperty('--s', (0.2 + Math.random()*0.5).toFixed(2));
+      p.style.setProperty('--dur', cfg.dur+'s');
+      p.style.setProperty('--delay', rand(0, 0.15).toFixed(2)+'s');
+      p.style.width = size+'px';
+      p.style.height = size+'px';
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), (cfg.dur+0.3)*1000);
+    }
+  }
+
+  function playFX(fx, color){
+    beakerWrap.classList.remove('shake','shake-strong','wobble');
+    void beakerWrap.offsetWidth;
+    beakerBody.classList.remove('glowing');
+    flashOverlay.classList.remove('flash');
+    playReactionSound(fx);
+
+    if(fx === 'explosion'){
+      beakerWrap.classList.add('shake-strong');
+      flashOverlay.classList.add('flash');
+      spawnParticles('explosion', color);
+      wrapEl.classList.remove('shake-page');
+      void wrapEl.offsetWidth;
+      wrapEl.classList.add('shake-page');
+      setTimeout(() => wrapEl.classList.remove('shake-page'), 550);
+    } else if(fx === 'foam'){
+      beakerWrap.classList.add('shake');
+      spawnParticles('foam', color);
+    } else if(fx === 'spark'){
+      beakerWrap.classList.add('shake');
+      spawnParticles('spark', color);
+    } else if(fx === 'smoke'){
+      beakerWrap.classList.add('wobble');
+      spawnParticles('smoke', color);
+    } else if(fx === 'glow'){
+      beakerBody.style.setProperty('--glow-color', color);
+      beakerBody.classList.add('glowing');
+    } else if(fx === 'fizzle'){
+      beakerWrap.classList.add('wobble');
+    }
+    setTimeout(() => {
+      beakerWrap.classList.remove('shake','shake-strong','wobble');
+      beakerBody.classList.remove('glowing');
+    }, 900);
+  }
+
+  // ---------- Woojibi pose / overlay machine ----------
+  const POSE_CLASSES = ['state-delighted','state-flinch','state-flee','state-knockback','state-deadpan','state-sip','state-shrug'];
+  const OVERLAY_CLASSES = ['ov-soot','ov-soot-small','ov-cover','ov-tint','ov-sweat'];
+  const POSE_DURATIONS = { delighted:900, flinch:700, flee:1300, knockback:1000, deadpan:1600, sip:1100, shrug:1000 };
+
+  let poseTimer = null;
+  function playWoojibiReaction(pose, overlay, overlayColor){
+    clearTimeout(poseTimer);
+    if(pose) playWoojibiVoice(pose);
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES);
+    void woojibiEl.offsetWidth;
+    if(pose) woojibiEl.classList.add('state-' + pose);
+    if(overlay){
+      woojibiEl.classList.add(overlay);
+      if(overlayColor){
+        if(overlay === 'ov-cover') woojibiEl.style.setProperty('--cover-color', overlayColor);
+        if(overlay === 'ov-tint') woojibiEl.style.setProperty('--tint-color', overlayColor);
+      }
+    }
+    const dur = POSE_DURATIONS[pose] || 1000;
+    poseTimer = setTimeout(() => {
+      woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES);
+    }, dur);
+  }
+
+  function updateLeaning(){
+    woojibiEl.classList.toggle('leaning', state.selected.length > 0 && !state.locked);
+  }
+
+  function spawnWoojibiPoof(){
+    spawnParticles('poof', '#FFFFFF', woojibiFx);
+  }
+
+  const bodyNormalEl = document.getElementById('bodyNormal');
+  const bodyFrogEl = document.getElementById('bodyFrog');
+  const bodyPigEl = document.getElementById('bodyPig');
+  const shelfGridForLock = document.getElementById('shelfGrid');
+  const lockNoticeEl = document.getElementById('lockNotice');
+
+  function setLocked(v){
+    state.locked = v;
+    shelfGridForLock.classList.toggle('locked', v);
+    document.querySelectorAll('.heat-btn').forEach(b => { b.disabled = v; });
+    combineBtn.disabled = v || state.selected.length === 0;
+    lockNoticeEl.classList.toggle('show', v);
+  }
+
+  let transformTimer = null;
+  let activeSpecial = null;
+  function playTransform(kind){
+    clearTimeout(transformTimer);
+    clearTimeout(poseTimer);
+    activeSpecial = kind;
+    playWoojibiVoice(kind);
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES, 'leaning');
+    spawnWoojibiPoof();
+    bodyNormalEl.style.display = 'none';
+    bodyFrogEl.style.display = kind === 'frog' ? '' : 'none';
+    bodyPigEl.style.display = kind === 'pig' ? '' : 'none';
+    woojibiEl.classList.add('transformed-' + kind);
+    setLocked(true);
+    transformTimer = setTimeout(revertTransform, TRANSFORM_MS);
+  }
+  function revertTransform(){
+    transformTimer = null;
+    activeSpecial = null;
+    spawnWoojibiPoof();
+    woojibiEl.classList.remove('transformed-frog','transformed-pig');
+    bodyFrogEl.style.display = 'none';
+    bodyPigEl.style.display = 'none';
+    bodyNormalEl.style.display = '';
+    setLocked(false);
+    updateLeaning();
+  }
+  function playBalloonFloat(){
+    clearTimeout(transformTimer);
+    clearTimeout(poseTimer);
+    activeSpecial = 'balloon';
+    playWoojibiVoice('balloon');
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES, 'leaning', 'floating-rise', 'floating-fall');
+    woojibiEl.classList.add('state-delighted');
+
+    const rect = woojibiEl.getBoundingClientRect();
+    const rise = Math.max(rect.top - 16, 420);
+    woojibiEl.style.setProperty('--balloon-rise', (-rise) + 'px');
+
+    void woojibiEl.offsetWidth;
+    woojibiEl.classList.add('floating-rise');
+    setLocked(true);
+
+    transformTimer = setTimeout(() => {
+      woojibiEl.classList.remove('floating-rise');
+      void woojibiEl.offsetWidth;
+      woojibiEl.classList.add('floating-fall');
+      transformTimer = setTimeout(() => {
+        woojibiEl.classList.remove('floating-fall', 'state-delighted');
+        woojibiEl.style.removeProperty('--balloon-rise');
+        transformTimer = null;
+        activeSpecial = null;
+        setLocked(false);
+        updateLeaning();
+      }, 900);
+    }, 2500);
+  }
+  const wrapEl = document.querySelector('.wrap');
+  function playEvacuation(){
+    clearTimeout(transformTimer);
+    clearTimeout(poseTimer);
+    activeSpecial = 'evacuate';
+    playWoojibiVoice('evacuate');
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES, 'leaning', 'floating-rise', 'floating-fall', 'evac-run', 'evac-return', 'evac-freeze');
+    void woojibiEl.offsetWidth;
+    woojibiEl.classList.add('evac-freeze');
+    setLocked(true);
+
+    const wrapRect = wrapEl.getBoundingClientRect();
+    const charRect = woojibiEl.getBoundingClientRect();
+    const dist = Math.max(wrapRect.right - charRect.left + 60, 220);
+    woojibiEl.style.setProperty('--evac-distance', dist + 'px');
+
+    transformTimer = setTimeout(() => {
+      woojibiEl.classList.remove('evac-freeze');
+      void woojibiEl.offsetWidth;
+      woojibiEl.classList.add('evac-run');
+      transformTimer = setTimeout(() => {
+        woojibiEl.classList.remove('evac-run');
+        transformTimer = setTimeout(() => {
+          void woojibiEl.offsetWidth;
+          woojibiEl.classList.add('evac-return');
+          transformTimer = setTimeout(() => {
+            woojibiEl.classList.remove('evac-return');
+            woojibiEl.style.removeProperty('--evac-distance');
+            activeSpecial = null;
+            transformTimer = null;
+            setLocked(false);
+            updateLeaning();
+          }, 400);
+        }, 900);
+      }, 550);
+    }, 380);
+  }
+  function playShrink(){
+    clearTimeout(transformTimer);
+    clearTimeout(poseTimer);
+    activeSpecial = 'shrink';
+    playWoojibiVoice('shrink');
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES, 'leaning', 'floating-rise', 'floating-fall', 'evac-run', 'evac-return', 'evac-freeze', 'shrink-down', 'shrink-up', 'grow-up', 'grow-down');
+    woojibiEl.classList.add('state-delighted');
+    void woojibiEl.offsetWidth;
+    woojibiEl.classList.add('shrink-down');
+    setLocked(true);
+    transformTimer = setTimeout(() => {
+      woojibiEl.classList.remove('shrink-down');
+      void woojibiEl.offsetWidth;
+      woojibiEl.classList.add('shrink-up');
+      transformTimer = setTimeout(() => {
+        woojibiEl.classList.remove('shrink-up', 'state-delighted');
+        activeSpecial = null;
+        transformTimer = null;
+        setLocked(false);
+        updateLeaning();
+      }, 450);
+    }, 2300);
+  }
+  function playGrow(){
+    clearTimeout(transformTimer);
+    clearTimeout(poseTimer);
+    activeSpecial = 'grow';
+    playWoojibiVoice('grow');
+    woojibiEl.classList.remove(...POSE_CLASSES, ...OVERLAY_CLASSES, 'leaning', 'floating-rise', 'floating-fall', 'evac-run', 'evac-return', 'evac-freeze', 'shrink-down', 'shrink-up', 'grow-up', 'grow-down');
+    woojibiEl.classList.add('state-delighted');
+    void woojibiEl.offsetWidth;
+    woojibiEl.classList.add('grow-up');
+    setLocked(true);
+    transformTimer = setTimeout(() => {
+      woojibiEl.classList.remove('grow-up');
+      void woojibiEl.offsetWidth;
+      woojibiEl.classList.add('grow-down');
+      transformTimer = setTimeout(() => {
+        woojibiEl.classList.remove('grow-down', 'state-delighted');
+        activeSpecial = null;
+        transformTimer = null;
+        setLocked(false);
+        updateLeaning();
+      }, 450);
+    }, 2350);
+  }
+  function cancelTransform(){
+    if(!transformTimer) return;
+    clearTimeout(transformTimer);
+    transformTimer = null;
+    if(activeSpecial === 'balloon'){
+      woojibiEl.classList.remove('floating-rise', 'floating-fall', 'state-delighted');
+      woojibiEl.style.removeProperty('--balloon-rise');
+      activeSpecial = null;
+      setLocked(false);
+      updateLeaning();
+    } else if(activeSpecial === 'evacuate'){
+      woojibiEl.classList.remove('evac-freeze', 'evac-run', 'evac-return');
+      woojibiEl.style.removeProperty('--evac-distance');
+      activeSpecial = null;
+      setLocked(false);
+      updateLeaning();
+    } else if(activeSpecial === 'shrink'){
+      woojibiEl.classList.remove('shrink-down', 'shrink-up', 'state-delighted');
+      activeSpecial = null;
+      setLocked(false);
+      updateLeaning();
+    } else if(activeSpecial === 'grow'){
+      woojibiEl.classList.remove('grow-up', 'grow-down', 'state-delighted');
+      activeSpecial = null;
+      setLocked(false);
+      updateLeaning();
+    } else if(activeSpecial === 'frog' || activeSpecial === 'pig'){
+      revertTransform();
+    }
+  }
+
+  // ---------- smoke alarm gag ----------
+  const alarmFlashEl = document.getElementById('alarmFlash');
+  const fireAlarmStationEl = document.getElementById('fireAlarmStation');
+  const overflowLayerEl = document.getElementById('overflowLayer');
+  const floodLayerEl = document.getElementById('floodLayer');
+  let overflowTimer = null;
+  function fallFireAlarmStation(){
+    fireAlarmStationEl.classList.remove('fallen');
+    void fireAlarmStationEl.offsetWidth;
+    fireAlarmStationEl.classList.add('fallen');
+    setTimeout(() => fireAlarmStationEl.classList.remove('fallen'), 2400);
+  }
+  function triggerOverflow(){
+    const settleHeight = Math.min(20 + state.selected.length * 14, 80) + '%';
+    beakerWrap.classList.add('wobble');
+    spawnParticles('spark', '#F0E8FF');
+    liquidEl.style.height = '100%';
+    overflowLayerEl.classList.remove('overflow-active');
+    floodLayerEl.classList.remove('flood-active');
+    void overflowLayerEl.offsetWidth;
+    overflowLayerEl.classList.add('overflow-active');
+    floodLayerEl.classList.add('flood-active');
+    fallFireAlarmStation();
+    clearTimeout(overflowTimer);
+    overflowTimer = setTimeout(() => {
+      overflowLayerEl.classList.remove('overflow-active');
+      floodLayerEl.classList.remove('flood-active');
+      liquidEl.style.height = settleHeight;
+      overflowTimer = null;
+      beakerWrap.classList.remove('wobble');
+    }, 1900);
+  }
+  function smokeAlarmSound(){
+    const ctx = SoundManager.ensureCtx(); if(!ctx) return;
+    for(let i=0;i<5;i++){
+      setTimeout(() => blip(3200, 0.12, 'square', 0.16), i*380);
+    }
+  }
+  function triggerSmokeAlarm(){
+    alarmFlashEl.classList.remove('alarm-strobe');
+    void alarmFlashEl.offsetWidth;
+    alarmFlashEl.classList.add('alarm-strobe');
+    fireAlarmStationEl.classList.remove('pulled');
+    void fireAlarmStationEl.offsetWidth;
+    fireAlarmStationEl.classList.add('pulled');
+    smokeAlarmSound();
+    setTimeout(() => {
+      alarmFlashEl.classList.remove('alarm-strobe');
+      fireAlarmStationEl.classList.remove('pulled');
+    }, 3300);
+  }
+
+  // ---------- result panel ----------
+  const resultEl = document.getElementById('result');
+  const resultBadge = document.getElementById('resultBadge');
+  const resultName = document.getElementById('resultName');
+  const resultMsg = document.getElementById('resultMsg');
+
+  function showResult({name, type, msg, color}){
+    const meta = TYPE_META[type] || TYPE_META.fizzle;
+    resultBadge.textContent = meta.label;
+    resultBadge.style.background = meta.color;
+    resultName.textContent = name;
+    resultMsg.textContent = msg;
+    resultEl.classList.remove('visible');
+    void resultEl.offsetWidth;
+    resultEl.classList.add('visible');
+
+    liquidEl.style.background = color;
+    liquidEl.style.height = Math.min(20 + state.selected.length * 14, 80) + '%';
+  }
+
+  document.getElementById('resultClose').addEventListener('click', () => {
+    uiResultClose();
+    resultEl.classList.remove('visible');
+  });
+
+  // ---------- combine ----------
+  combineBtn.addEventListener('click', () => {
+    if(state.locked) return;
+    if(state.selected.length === 0){
+      showHint('Add some ingredients first!');
+      return;
+    }
+    if(state.selected.length === 1){
+      showHint("One ingredient won't do much. Add at least one more.");
+      return;
+    }
+    if(!state.heat){
+      showHint('Pick a heat setting first!');
+      return;
+    }
+
+    uiCombine();
+    const recipe = findRecipe(state.selected);
+
+    if(recipe && (recipe.heat === 'any' || recipe.heat === state.heat)){
+      showResult({ name: recipe.name, type: recipe.type, msg: recipe.msg, color: recipe.color });
+      playFX(recipe.fx, recipe.color);
+      if(!recipe.noDissolve) dissolveSolids();
+      if(recipe.transform){
+        playTransform(recipe.transform);
+      } else if(recipe.special === 'balloon'){
+        playBalloonFloat();
+      } else if(recipe.special === 'evacuate'){
+        playEvacuation();
+      } else if(recipe.special === 'shrink'){
+        playShrink();
+      } else if(recipe.special === 'grow'){
+        playGrow();
+      } else if(recipe.reaction){
+        playWoojibiReaction(recipe.reaction.pose, recipe.reaction.overlay, recipe.reaction.overlayColor);
+      }
+      if(recipe.alarm) triggerSmokeAlarm();
+      if(recipe.overflow) triggerOverflow();
+    } else if(recipe){
+      showResult({ name:'Fizzle...', type:'fizzle', msg: recipe.wrong || FIZZLE_LINES[0], color:'#4A4560' });
+      playFX('fizzle', '#4A4560');
+      playWoojibiReaction('shrug');
+    } else {
+      const line = FIZZLE_LINES[Math.floor(Math.random()*FIZZLE_LINES.length)];
+      showResult({ name:'Fizzle...', type:'fizzle', msg: line, color:'#4A4560' });
+      playFX('fizzle', '#4A4560');
+      playWoojibiReaction('shrug');
+    }
+  });
+
+  // ---------- reset ----------
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    uiReset();
+    if(state.locked) cancelTransform();
+    clearTimeout(overflowTimer);
+    overflowTimer = null;
+    overflowLayerEl.classList.remove('overflow-active');
+    floodLayerEl.classList.remove('flood-active');
+    fireAlarmStationEl.classList.remove('fallen');
+    state.selected = [];
+    state.heat = null;
+    document.querySelectorAll('.heat-btn').forEach(b => b.classList.remove('active'));
+    resultEl.classList.remove('visible');
+    renderShelf();
+    renderBeaker();
+  });
+
+  // ---------- dev notebook ----------
+  const notebookToggle = document.getElementById('notebookToggle');
+  const notebookEl = document.getElementById('notebook');
+  let notebookBuilt = false;
+  notebookToggle.addEventListener('click', () => {
+    uiNotebook();
+    if(!notebookBuilt){
+      const rows = RECIPES.map(r => {
+        const names = r.ids.map(id => byId[id].name).join(' + ');
+        const heatLabel = r.heat === 'any' ? 'any heat' : r.heat.toUpperCase();
+        return `<tr><td>${names}</td><td>${heatLabel}</td><td>${r.name}</td></tr>`;
+      }).join('');
+      notebookEl.innerHTML = `<table><tbody>${rows}</tbody></table>`;
+      notebookBuilt = true;
+    }
+    notebookEl.classList.toggle('visible');
+    notebookToggle.textContent = notebookEl.classList.contains('visible')
+      ? '🧪 hide dev notebook'
+      : '🧪 show dev notebook (all known combos)';
+  });
+
+  // ---------- audio controls ----------
+  const muteBtn = document.getElementById('muteBtn');
+  const volumeSlider = document.getElementById('volumeSlider');
+  let isMuted = false;
+  SoundManager.setVolume(volumeSlider.value / 100);
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    SoundManager.setMuted(isMuted);
+    muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
+  });
+  volumeSlider.addEventListener('input', () => {
+    SoundManager.setVolume(volumeSlider.value / 100);
+    if(isMuted && Number(volumeSlider.value) > 0){
+      isMuted = false;
+      SoundManager.setMuted(false);
+      muteBtn.textContent = '🔊';
+      muteBtn.setAttribute('aria-pressed', 'false');
+    }
+  });
+
+  // ---------- init ----------
+  renderShelf();
+  renderBeaker();
+})();
+</script>
+</body>
+</html>

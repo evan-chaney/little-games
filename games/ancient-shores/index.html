@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ancient Shores — Stage 2 prototype</title>
+<style>
+  :root{
+    --ink:#0d1a1f;
+    --brass:#e0a53f;
+    --paper:#f2ead9;
+    --muted:#7e9a9d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1a1f;
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,sans-serif;
+    color:var(--paper);-webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;touch-action:none}
+  canvas{display:block}
+
+  .curtain{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+    justify-content:center;align-items:center;gap:1.4rem;padding:2rem;text-align:center;
+    background:radial-gradient(120% 90% at 50% 15%, #2b5f66 0%, #12333a 55%, #0d1a1f 100%)}
+  .curtain h1{margin:0;font-size:clamp(2rem,9vw,3.2rem);font-weight:600;line-height:1.05}
+  .curtain h1 span{display:block;font-size:.42em;font-weight:400;color:var(--brass);
+    letter-spacing:.14em;margin-top:.9em}
+  .curtain p{margin:0;max-width:32ch;line-height:1.55;color:#bcd2d4;font-size:.95rem}
+  .curtain button{border:0;border-radius:999px;padding:.95rem 2.2rem;font:inherit;
+    font-weight:600;font-size:1.05rem;background:var(--brass);color:#231603;
+    cursor:pointer;box-shadow:0 6px 0 #a8761f}
+  .curtain button:active{transform:translateY(3px);box-shadow:0 3px 0 #a8761f}
+  .curtain button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+  #note{font-size:.78rem;color:var(--muted);max-width:34ch}
+  #end{display:none;align-items:stretch;padding:0}
+  #paused{display:none;gap:1rem}
+  #paused h1 span{font-size:.4em;color:var(--brass)}
+  #paused p{font-size:.8rem;color:#9fb8ba;line-height:1.7}
+  #endScroll{width:100%;max-width:520px;margin:0 auto;padding:
+    max(1.6rem,env(safe-area-inset-top)) 1.2rem
+    max(1.6rem,env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
+  #endTitle{margin:0 0 .4rem;color:#bcd2d4;letter-spacing:.06em;font-size:.85rem}
+  #shopHead{display:flex;justify-content:space-between;align-items:baseline;
+    margin:1.6rem 0 .6rem;padding-bottom:.5rem;font-size:.85rem;
+    border-bottom:1px solid rgba(242,234,217,.22)}
+  #treasury{color:var(--brass);font-weight:600}
+  #shop{display:flex;flex-direction:column;gap:.55rem;text-align:left}
+  .up{display:flex;align-items:center;gap:.8rem;padding:.7rem .8rem;
+    border:1px solid rgba(242,234,217,.18);border-radius:12px;
+    background:rgba(255,255,255,.04)}
+  .up .txt{flex:1;min-width:0}
+  .up .nm{font-size:.9rem;font-weight:600}
+  .up .bl{font-size:.72rem;color:#9fb8ba;line-height:1.4}
+  .up .now{font-size:.72rem;color:#bcd2d4;margin-top:.15rem}
+  .up .now i{font-style:normal;color:var(--brass)}
+  .up button{border:0;border-radius:999px;padding:.55rem .9rem;font:inherit;
+    font-size:.78rem;font-weight:600;background:var(--brass);color:#231603;
+    cursor:pointer;white-space:nowrap;box-shadow:none}
+  .up button[disabled]{background:rgba(242,234,217,.14);color:#7e9a9d;cursor:default}
+  #endBtns{display:flex;flex-direction:column;gap:.7rem;align-items:center;
+    margin-top:1.6rem}
+  #finalScore{font-size:clamp(3rem,16vw,5.5rem);font-weight:700;color:var(--brass);
+    line-height:1;margin:0}
+  #breakdown{font-size:.8rem;color:#bcd2d4;line-height:1.9}
+
+  #hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+  #hud.on{display:block}
+  #score{position:absolute;top:max(.7rem,env(safe-area-inset-top));left:0;right:0;
+    text-align:center;text-shadow:0 2px 4px rgba(0,0,0,.55)}
+  #gold{font-size:1.7rem;font-weight:700;color:var(--brass);line-height:1.1}
+  #clock{font-size:.85rem;letter-spacing:.08em;color:#cfe2e3}
+  #clock.low{color:#ff9a6b}
+  #carry{font-size:.72rem;color:#a9c4c6;margin-top:.15rem}
+  .panel{position:absolute;bottom:max(4.6rem,calc(env(safe-area-inset-bottom) + 4.2rem));
+    left:.9rem;font-size:.7rem;line-height:1.65;color:#cfe2e3;
+    text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  .panel b{color:var(--paper);font-weight:600}
+  #chips{position:absolute;top:max(.7rem,env(safe-area-inset-top));right:.9rem;
+    display:flex;flex-direction:column;gap:.4rem;align-items:flex-end}
+  #chips button{pointer-events:auto;border:1px solid rgba(242,234,217,.35);
+    background:rgba(13,26,31,.5);color:var(--paper);border-radius:999px;
+    padding:.5rem .85rem;font:inherit;font-size:.7rem;cursor:pointer}
+  #recal{display:none}
+  #recal.on{display:block}
+  #levelPick{display:flex;flex-direction:column;gap:.7rem;align-items:center}
+  .curtain button.ghost{background:transparent;color:var(--paper);
+    box-shadow:none;border:1px solid rgba(242,234,217,.4);font-weight:500}
+  .curtain button.ghost:active{transform:none}
+  #crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;
+    margin:-13px 0 0 -13px;opacity:.8}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:var(--paper)}
+  #crosshair:before{left:12px;top:0;width:2px;height:9px}
+  #crosshair:after{left:12px;bottom:0;width:2px;height:9px}
+  #reloadWrap{position:absolute;bottom:max(1.6rem,env(safe-area-inset-bottom));
+    left:50%;transform:translateX(-50%);width:min(46vw,220px)}
+  #reloadBar{height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
+  #reloadFill{height:100%;width:100%;background:var(--brass);transform-origin:left}
+  #reloadLabel{margin-top:.45rem;text-align:center;font-size:.7rem;letter-spacing:.06em;
+    color:#cfe2e3;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;
+    z-index:14;transition:opacity .5s ease-out}
+  #toast{position:absolute;left:50%;top:42%;transform:translateX(-50%);
+    font-size:1rem;font-weight:600;color:#ff9a6b;opacity:0;
+    text-shadow:0 2px 6px rgba(0,0,0,.7)}
+</style>
+</head>
+<body>
+
+<div class="curtain" id="start">
+  <h1>Ancient Shores<span>stage 2 prototype</span></h1>
+  <p id="blurb">Tilt to aim, tap to fire. Break the ruins, then let your convoy haul the gold home before the clock runs out.</p>
+  <div id="levelPick"></div>
+  <p id="note"></p>
+</div>
+
+<div class="curtain" id="end">
+  <div id="endScroll">
+    <p id="endTitle"></p>
+    <p id="finalScore">0</p>
+    <p id="breakdown"></p>
+    <div id="shopHead">
+      <span>Refit the battery</span>
+      <span id="treasury">0 in the vault</span>
+    </div>
+    <div id="shop"></div>
+    <div id="endBtns">
+      <button id="next">Next level</button>
+      <button id="pick" class="ghost">Choose a level</button>
+      <button id="again" class="ghost">Run it again</button>
+    </div>
+  </div>
+</div>
+
+<div class="curtain" id="paused">
+  <h1>Paused<span id="pausedLevel"></span></h1>
+  <p id="pausedStat"></p>
+  <button id="resume">Resume firing</button>
+  <button id="restart" class="ghost">Restart this level</button>
+  <button id="quit" class="ghost">Quit to main menu</button>
+</div>
+
+<div id="hud">
+  <div id="score">
+    <div id="gold">0</div>
+    <div id="clock">1:40</div>
+    <div id="carry">nothing in transit</div>
+  </div>
+  <div id="chips">
+    <button id="pause">Pause</button>
+    <button id="mute">Sound on</button>
+    <button id="recal">Recentre tilt</button>
+  </div>
+  <div class="panel">
+    aim <b id="aimTxt">—</b> · range <b id="rangeTxt">—</b><br>
+    loose gold <b id="looseTxt">0</b> · trucks <b id="truckTxt">3</b> · ships <b id="shipTxt">2</b><br>
+    input <b id="inputTxt">—</b><br>
+    kit <b id="kitTxt">stock</b>
+  </div>
+  <div id="reloadWrap">
+    <div id="reloadBar"><div id="reloadFill"></div></div>
+    <div id="reloadLabel">ready</div>
+  </div>
+  <div id="toast"></div>
+  <div id="flash"></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   TUNING
+   ========================================================= */
+const T = {
+  // ballistics
+  gravity: 30, muzzleSpeed: 75, reload: 1.2,
+  yawLimit: 22, pitchMin: 8, pitchMax: 50,
+  tiltYawGain: 0.95, tiltPitchGain: 1.05, smoothing: 0.18,
+  camBack: 15, camUp: 5, camPitchFollow: 0.32,
+
+  // detonation lighting — all four are worth playing with on the dark level
+  blastPeak: 16,        // point-light intensity at the moment of the flash
+  blastRange: 520,      // how far that light carries
+  blastLift: 1.7,       // how much the whole sky brightens with it
+  blastDecay: 2.8,      // seconds from flash to darkness
+
+  // level
+  levelTime: 100,
+
+  // economy
+  goldPerPile: 5,
+  pilesStructure: [3, 5],   // random range
+  pilesRock: [1, 2],
+  rockPileValue: 3,
+
+  // vehicles
+  truckSlots: 3, shipSlots: 2,
+  truckDelay: 6, shipDelay: 9,   // seconds between despatches
+  truckCap: 20, shipCap: 40,
+  truckSpeed: 26, shipSpeed: 19,
+  loadTime: 0.45,
+  shipReach: 34                  // how far a ship's crane reaches inland
+};
+
+/* =========================================================
+   UPGRADES — bought between levels with gold you actually banked.
+   Each entry is a tier ladder: values[tier] is what is in force now.
+   ========================================================= */
+const UPGRADES = [
+  { key:"reload", name:"Faster limber",
+    blurb:"Seconds between shots",
+    values:[1.2, 1.0, 0.85, 0.7], costs:[60, 120, 200],
+    fmt:v=>v.toFixed(2)+"s" },
+  { key:"reach", name:"Harbour crane",
+    blurb:"How far inland ships can lift gold",
+    values:[34, 46, 58, 72], costs:[50, 100, 170],
+    fmt:v=>v+"m" },
+  { key:"blast", name:"TNT shells",
+    blurb:"Blast radius — damages everything nearby, convoy included",
+    values:[0, 9, 14, 19], costs:[80, 150, 240],
+    fmt:v=>v===0 ? "none" : v+"m" },
+  { key:"nuke", name:"Atomic shell",
+    blurb:"The opening two rounds of every level go nuclear — flattens anything inside the blast, your own convoy included",
+    values:[0, 1], costs:[220],
+    fmt:v=>v ? "2 per level" : "not fitted" },
+  { key:"mirv", name:"Triple warhead",
+    blurb:"Its own two rounds per level: a lighter primary that breaks apart on impact, throwing three warheads up and out to fall around the crater",
+    values:[0, 1], costs:[400],
+    fmt:v=>v ? "2 per level" : "not fitted" },
+  { key:"convoy", name:"Convoy contracts",
+    blurb:"Extra trucks and ships on the roster — more round trips at once",
+    values:[0, 1, 2, 3], costs:[90, 170, 280],
+    fmt:v=>v===0 ? "level default" : "+" + v + " of each" },
+  { key:"ammo", name:"Missile conversion",
+    blurb:"Rockets instead of round shot — quicker to load, far flatter and longer ranged",
+    values:[0, 1], costs:[190],
+    fmt:v=>v ? "missiles" : "round shot" },
+  { key:"hulls", name:"Reinforced hulls",
+    blurb:"Wrecks that get salvaged instead of lost for good",
+    values:[0, 1, 2, 4], costs:[70, 130, 210],
+    fmt:v=>v===0 ? "none" : v+" per level" }
+];
+const tier = {reload:0, reach:0, blast:0, hulls:0, ammo:0, convoy:0, nuke:0, mirv:0};
+function up(key){
+  const u = UPGRADES.find(x=>x.key===key);
+  return u.values[tier[key]];
+}
+let treasury = 0;          // gold carried between levels, spent in the shop
+
+// Missiles reload quicker and fly much faster, which also extends max range.
+function ROCKETS(){ return up("ammo") === 1; }
+function RELOAD(){ return up("reload") * (ROCKETS() ? 0.6 : 1); }
+const ROCKET_SPEED = 95;   // 108 left only 13m of margin below the nearest target
+function SPEED(){  return ROCKETS() ? ROCKET_SPEED : T.muzzleSpeed; }
+
+/* Two separate special rounds, each carrying its own two shots per level.
+   The atomic shell is one heavy crater. The triple warhead trades that single
+   punch for coverage: a smaller primary plus three secondaries thrown out
+   around it. Owning both gives four special rounds — triples first. */
+const WARHEAD = {
+  atomic: {radius:36, damage:5, splits:false, fallout:340, flash:1.0,  shake:4.5, light:1.0},
+  triple: {radius:28, damage:4, splits:true,  fallout:260, flash:0.9,  shake:4.0, light:0.9},
+  sub:    {radius:30, damage:5, splits:false, fallout:180, flash:0.45, shake:2.4, light:0.55}
+};
+const SPLIT_COUNT = 3, SPLIT_SPEED = 46, SPLIT_ELEVATION = 58;
+let nukesLeft = 0, splitsLeft = 0;
+
+const DEG = Math.PI/180;
+const clamp = (v,a,b)=>v<a?a:v>b?b:v;
+const lerp  = (a,b,t)=>a+(b-a)*t;
+const rint  = (a,b)=>a + Math.floor(Math.random()*(b-a+1));
+
+// world landmarks
+const BRIDGE_X = -56, LANE_X = 46;
+const WATER_NEAR = -20, WATER_FAR = -102;
+const BASE = new THREE.Vector3(0, 0, 16);
+
+/* =========================================================
+   SCENE
+   ========================================================= */
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb9c4);
+scene.fog = new THREE.Fog(0x8fb9c4, 160, 360);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.5, 800);
+
+const hemi = new THREE.HemisphereLight(0xdff0f4, 0x4a5a44, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d0, 0.9);
+sun.position.set(-60, 90, 40);
+scene.add(sun);
+
+
+// MeshLambertMaterial ignores flatShading (it shades per-vertex), so the faceted
+// low-poly look has to come from Phong with the specular highlight turned off.
+const mat = c => new THREE.MeshPhongMaterial({
+  color:c, flatShading:true, shininess:0, specular:0x000000});
+
+// home shore
+const shore = new THREE.Mesh(new THREE.BoxGeometry(300, 4, 80), mat(0xd9c39a));
+shore.position.set(0, -2, 22);
+scene.add(shore);
+
+// water
+const waterGeo = new THREE.PlaneGeometry(340, 84, 26, 10);
+waterGeo.rotateX(-Math.PI/2);
+const water = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({
+  color:0x1f6f78, flatShading:true, shininess:12, specular:0x2b6f76,
+  transparent:true, opacity:0.92}));
+water.position.set(0, -0.4, -61);
+scene.add(water);
+const waterBase = waterGeo.attributes.position.array.slice();
+
+// island — note: Object3D.position is read-only, so set components, never reassign
+const islandBase = new THREE.Mesh(new THREE.BoxGeometry(150, 6, 80), mat(0xc8b184));
+islandBase.position.set(0, -3, -140);
+scene.add(islandBase);
+const islandTop = new THREE.Mesh(new THREE.BoxGeometry(132, 1.5, 64), mat(0x9fae74));
+islandTop.position.set(0, 0.2, -140);
+scene.add(islandTop);
+
+// bridge
+const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 1.2, 96), mat(0xb99a72));
+deck.position.set(BRIDGE_X, 1.1, -60);
+scene.add(deck);
+for (let z=-26; z>-100; z-=18){
+  const py = new THREE.Mesh(new THREE.BoxGeometry(2.4, 6, 2.4), mat(0x9c8060));
+  py.position.set(BRIDGE_X, -1.4, z);
+  scene.add(py);
+}
+
+// docks
+function dock(x, z){
+  const d = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 12), mat(0xa9855e));
+  d.position.set(x, 0.9, z);
+  scene.add(d);
+}
+dock(LANE_X, -18);
+dock(LANE_X, -100);
+
+// base marker (where gold gets banked)
+const pad = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.6, 20), mat(0x3f5a52));
+pad.position.set(BASE.x, 0.4, BASE.z);
+scene.add(pad);
+
+/* =========================================================
+   CANNON
+   ========================================================= */
+const cannonPivot = new THREE.Object3D();
+cannonPivot.position.set(0, 2, 8);
+scene.add(cannonPivot);
+const carriage = new THREE.Mesh(new THREE.BoxGeometry(4, 2.4, 5), mat(0x3a4750));
+carriage.position.y = -0.6; cannonPivot.add(carriage);
+const barrelPivot = new THREE.Object3D();
+barrelPivot.position.y = 1.1; cannonPivot.add(barrelPivot);
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, 8, 10), mat(0x2b353c));
+barrel.geometry.rotateX(-Math.PI/2);
+barrel.position.z = -3.4; barrelPivot.add(barrel);
+barrelPivot.userData.recoil = 0;
+const MUZZLE_LEN = 7.2;
+
+/* =========================================================
+   LEVELS
+   Layouts are data, so a level is a list of shapes rather than code.
+   Every entry is audited against the aim cone on build — see auditLevel().
+   ========================================================= */
+const COL_OK = 0xcbbfa6, COL_MID = 0xb08a63, COL_LOW = 0x8c5a3c;
+const targets = [];
+const levelGroup = new THREE.Group();   // everything a level owns, cleared on rebuild
+scene.add(levelGroup);
+
+const LEVELS = [
+  {
+    name: "Harbour ruins",
+    time: 100, truckSlots: 3, shipSlots: 2,
+    theme: {},
+    // x, z, width, height, depth
+    structures: [
+      [-40, -126, 10, 17, 10, true ], [-14, -144,  9, 11,  9, false],
+      [ 12, -124, 15,  9, 11, false], [ 42, -146, 11, 15, 11, true ],
+      [  0, -160, 20,  7, 10, false], [-52, -152,  8, 12,  8, false]
+    ],
+    // x, z, radius — the right-hand rock moved in from x=58, which sat
+    // 24° off centre and so fell outside the ±22° aim cone entirely
+    rocks: [[-26, -114, 5], [28, -160, 4.4], [46, -126, 4.8]],
+    columns: {x:-22, z:-108, n:4, gap:11}
+  },
+  {
+    name: "The colonnade",
+    time: 115, truckSlots: 3, shipSlots: 3,
+    theme: {sky:0xd8c9a8, sun:0xffe0b0, water:0x2b7d7a,
+            island:0xd2b487, islandTop:0xb0b26a, shore:0xe2cfa4},
+    structures: [
+      [-44, -120,  9, 14,  9, false], [-18, -128, 12, 10, 10, true ],
+      [ 10, -118,  8, 18,  8, true ], [ 38, -132, 11, 12, 11, false],
+      [-30, -150, 10,  9, 10, false], [  4, -146, 22,  7, 11, false],
+      [ 34, -156,  9, 16,  9, true ], [-54, -156,  9, 11,  9, false],
+      [ 48, -160, 13,  9, 12, true ]
+    ],
+    rocks: [[-8, -112, 4.6], [24, -140, 4.2], [-40, -136, 5], [44, -114, 4.4]],
+    columns: {x:-30, z:-104, n:6, gap:12}
+  },
+  {
+    name: "Castle keep",
+    time: 130, truckSlots: 3, shipSlots: 3,
+    theme: {sky:0x9fb0bb, sun:0xe8ecef, water:0x2a5f6b,
+            island:0x8a8f6d, islandTop:0x6f8a52, shore:0xc6c2a6,
+            rock:0x7f8a8e, stone:0xb9b2a4, trim:0x53616b},
+    // x, z, w, h, d, roofed, shape — a curtain-walled castle facing the water
+    structures: [
+      [  0, -115, 16, 14, 10, true,  "gate" ],   // gatehouse, guns first
+      [-34, -112, 11, 20, 11, true,  "tower"],   // front corner towers
+      [ 34, -112, 11, 20, 11, true,  "tower"],
+      [-18, -113, 20,  9,  5, false, "wall" ],   // curtain wall either side
+      [ 18, -113, 20,  9,  5, false, "wall" ],
+      [-42, -134,  6,  9, 32, false, "wall" ],   // flanking walls running back
+      [ 42, -134,  6,  9, 32, false, "wall" ],
+      [-36, -158, 10, 17, 10, false, "tower"],   // rear towers
+      [ 36, -158, 10, 17, 10, true,  "tower"],
+      [  0, -146, 24, 20, 18, true,  "keep"  ],  // the prize: 7 hits, 6 piles
+      [  0, -131, 10,  7,  8, false, "block"]    // barbican outbuilding
+    ],
+    rocks: [[-50, -130, 5], [52, -142, 4.6], [0, -172, 5.2]],
+    columns: {x:-24, z:-104, n:5, gap:12}
+  },
+  {
+    name: "Sunken temple",
+    time: 125, truckSlots: 3, shipSlots: 3,
+    // humid green light, jungle-swallowed stone
+    theme: {sky:0x9dc6a8, sun:0xe9f5cf, fogNear:120, fogFar:320, water:0x2e7f6b,
+            island:0x8f7a55, islandTop:0x4f7d42, shore:0xcdc08d,
+            rock:0x6f7a5f, stone:0x9aa88b, trim:0xc98a3c},
+    structures: [
+      [  0, -150, 30, 22, 26, false, "ziggurat"],  // 6 hits, the centrepiece
+      [  0, -128,  9, 10,  9, true,  "idol"    ],
+      [-22, -118,  7, 18,  7, false, "obelisk" ],
+      [ 22, -118,  7, 18,  7, false, "obelisk" ],
+      [-44, -134, 11, 13, 11, false, "idol"    ],
+      [ 44, -134, 11, 13, 11, false, "idol"    ],
+      [-14, -166, 13,  8, 10, false, "block"   ],
+      [ 16, -168, 11,  9, 10, true,  "block"   ],
+      [-52, -150,  9, 12,  9, false, "obelisk" ]
+    ],
+    rocks: [[30, -112, 5], [-34, -160, 4.6], [52, -160, 5]],
+    columns: {x:-20, z:-106, n:5, gap:10}
+  },
+  {
+    name: "Frost harbour",
+    time: 140, truckSlots: 4, shipSlots: 2,
+    // pale ice light; the bridge carries the load because ships are scarce
+    theme: {sky:0xc9dbe6, sun:0xf4fbff, fogNear:110, fogFar:300, water:0x4a7f96,
+            island:0xc9d6de, islandTop:0xe8f1f5, shore:0xdde8ee,
+            rock:0xbcd0da, stone:0xd3dfe6, trim:0x6f8fa3},
+    structures: [
+      [  0, -112, 12, 26, 12, false, "lighthouse"],  // the beacon, dead ahead
+      [-30, -126, 14, 12, 20, false, "longhouse" ],
+      [ 28, -130, 14, 12, 20, true,  "longhouse" ],
+      [-10, -148, 16, 13, 22, false, "longhouse" ],
+      [ 34, -152, 12, 10, 12, false, "block"     ],
+      [-46, -142,  6, 10, 26, false, "wall"      ],
+      [ 46, -118, 10, 18, 10, true,  "tower"     ],
+      [-24, -168, 11,  9, 11, false, "block"     ]
+    ],
+    rocks: [[12, -118, 5.4], [-40, -114, 4.8], [0, -170, 5.6]],
+    columns: {x:-16, z:-104, n:4, gap:11}
+  },
+  {
+    name: "The sunless city",
+    time: 145, truckSlots: 3, shipSlots: 3,
+    // A city buried in the dark. Almost no sun, tight fog, and cold cyan light
+    // bleeding out of the stone — structures loom in as your shells reach them.
+    theme: {sky:0x080b10, fogNear:55, fogFar:210, sun:0x4a6a86, sunI:0.22,
+            hemiI:0.3, hemiSky:0x24313f, hemiGround:0x05070a,
+            water:0x0b2028, island:0x1b1f27, islandTop:0x252a33, shore:0x1d222a,
+            rock:0x2a2f38, stone:0x363c47, trim:0x1f242c, glow:0x2fe3d0,
+            vehicleLight:{color:0xffca6e, intensity:2.6, distance:70},
+            blastBoost:2.4},
+    structures: [
+      [  0, -150, 30, 26, 10, false, "portal"  ],  // 7 hits, the deepest prize
+      [-26, -120, 10, 22,  8, false, "monolith"],
+      [ 26, -120, 10, 22,  8, false, "monolith"],
+      [  0, -172, 12, 24,  9, false, "monolith"],
+      [-46, -136,  9, 14,  9, false, "beacon"  ],
+      [ 46, -136,  9, 14,  9, false, "beacon"  ],
+      [-16, -134, 16, 12, 14, false, "vault"   ],
+      [ 18, -138, 16, 12, 14, false, "vault"   ],
+      [-52, -158, 11, 10, 11, false, "block"   ]
+    ],
+    rocks: [[34, -160, 5], [-38, -150, 4.6], [10, -112, 5.4]],
+    columns: {x:-22, z:-104, n:5, gap:11}
+  },
+  {
+    name: "Valley of kings",
+    time: 150, truckSlots: 3, shipSlots: 3,
+    // hard desert light, bleached limestone, the river running green
+    theme: {sky:0xe6cfa2, sun:0xfff3d0, sunI:1.15, hemiI:0.95,
+            hemiSky:0xf6e6c2, hemiGround:0x8a7346, fogNear:180, fogFar:400,
+            water:0x2f8f8a, island:0xd3b478, islandTop:0xdcc189, shore:0xe8d6a6,
+            rock:0xb79a6b, stone:0xdcc590, trim:0xd9ab33, blastBoost:0.8},
+    structures: [
+      [  0, -155, 44, 34, 44, true,  "pyramid", 10],  // landmark: 10 hits, gilded capstone
+      [-40, -140, 30, 22, 30, false, "pyramid" ],
+      [ 38, -142, 28, 20, 28, false, "pyramid" ],
+      [  0, -118, 20, 14, 26, false, "sphinx"  ],  // guarding the approach
+      [-24, -112, 20, 18, 10, false, "pylon"   ],
+      [ 24, -112, 20, 18, 10, false, "pylon"   ],
+      [-12, -128,  8, 20,  8, false, "obelisk" ],
+      [ 14, -130,  8, 20,  8, false, "obelisk" ],
+      [-48, -160, 14, 20, 14, false, "colossus"],
+      [ 46, -162, 14, 20, 14, false, "colossus"],
+      [-50, -128, 16,  8, 14, false, "block"   ],  // mastaba tombs
+      [ 52, -132, 14,  9, 12, true,  "block"   ],
+      [-26, -168, 26, 18, 26, false, "pyramid_wip"]   // still under construction
+    ],
+    rocks: [[28, -166, 5], [-32, -114, 4.6], [6, -168, 5.2], [-44, -146, 4.4]],
+    // half-swallowed masonry: x, z, kind, rotation, scale
+    props: [
+      [-16, -110, "buried", 0.4, 1.2], [ 20, -148, "buried", -0.9, 1.0],
+      [ 34, -122, "column", 0.7, 1.0], [-38, -124, "column", -0.3, 0.9],
+      [ 10, -142, "buried", 1.9, 0.8], [-58, -142, "rubble", 0, 1.1],
+      [ 58, -150, "rubble", 0, 0.9], [  0, -176, "column", 1.3, 1.1]
+    ],
+    columns: {x:-26, z:-104, n:6, gap:11}
+  },
+  {
+    name: "Sandstorm",
+    time: 155, truckSlots: 4, shipSlots: 3,
+    // the same desert with the sky closed in: you shoot at what the murk allows
+    theme: {sky:0xb99a63, sun:0xd9bb84, sunI:0.6, hemiI:0.7,
+            hemiSky:0xd4b47e, hemiGround:0x6b5732, fogNear:38, fogFar:165,
+            water:0x4f7a66, island:0xc2a470, islandTop:0xc9ab74, shore:0xd6bd8c,
+            rock:0xa88f63, stone:0xcbb383, trim:0xa8823a, blastBoost:1.2,
+            sandstorm:{speed:26}},
+    structures: [
+      [  0, -140, 34, 26, 34, false, "pyramid" ],
+      [-28, -124, 18, 13, 24, false, "sphinx"  ],
+      [ 26, -120, 20, 17, 10, false, "pylon"   ],
+      [-10, -116,  8, 19,  8, false, "obelisk" ],
+      [ 34, -150, 13, 19, 13, false, "colossus"],
+      [-44, -152, 15,  9, 13, true,  "block"   ],
+      [ 36, -166, 24, 17, 24, false, "pyramid_wip"],
+      [ 14, -160, 13,  8, 12, false, "block"   ],
+      [-36, -138,  8, 18,  8, false, "obelisk" ]
+    ],
+    rocks: [[48, -134, 4.8], [-18, -170, 5.2], [8, -128, 4.4]],
+    props: [
+      [-20, -108, "buried", 0.9, 1.1], [ 18, -136, "column", -0.5, 1.0],
+      [ 44, -112, "rubble", 0, 1.0], [-50, -128, "buried", 1.6, 0.9],
+      [  4, -172, "rubble", 0, 1.2], [-34, -160, "column", 0.2, 0.9]
+    ],
+    columns: {x:-24, z:-104, n:4, gap:11}
+  }
+];
+let levelIndex = 0;
+
+/* ---------------------------------------------------------------
+   Structure shapes. "block" is the plain ruin from the earlier levels;
+   the rest are castle pieces. Each is a Group of parts, so a loaded GLB
+   can replace the whole thing without touching the rest of the game.
+   Roofs add a third more health, as before.
+   --------------------------------------------------------------- */
+const STONE = 0xb9b2a4, STONE_DARK = 0x9a9384, SLATE = 0x53616b, TILE = 0x9c5f43;
+const SHAPE_HP = {block:3, wall:3, tower:4, gate:5, keep:6,
+                  obelisk:3, idol:4, longhouse:4, lighthouse:5, ziggurat:6,
+                  monolith:4, beacon:3, vault:5, portal:7,
+                  pyramid:6, sphinx:5, pylon:5, colossus:4, pyramid_wip:5};
+
+/* Each level repaints the world. Structure and rock colours are read from
+   here at build time, so the same shape reads as sandstone, jungle stone or
+   ice depending on where it stands. */
+const THEME_DEFAULT = {
+  sky:0x8fb9c4, fogNear:160, fogFar:360, water:0x1f6f78,
+  island:0xc8b184, islandTop:0x9fae74, shore:0xd9c39a,
+  rock:0x8d8f86, stone:COL_OK, trim:0x9c5f43, sun:0xfff0d0,
+  sunI:0.9, hemiI:0.85, hemiSky:0xdff0f4, hemiGround:0x4a5a44,
+  glow:0x8fe6ff,
+  sandstorm:null,     // {speed} — blowing sand across the whole play area
+  vehicleLight:null,  // {color, intensity, distance} — lamps on trucks and ships
+  blastBoost:1        // multiplier on detonation light; raise it on dark levels
+};
+
+/* Point lights are pooled rather than parented to vehicles. Adding or removing
+   a light changes the light count and forces every material to recompile, which
+   stutters badly when convoys spawn and get wrecked mid-level. The pool is
+   built once and simply moved and dimmed. */
+const LIGHT_POOL_SIZE = 6;
+const lightPool = [];
+for (let i=0;i<LIGHT_POOL_SIZE;i++){
+  const l = new THREE.PointLight(0xffffff, 0, 60, 1.6);
+  scene.add(l);
+  lightPool.push(l);
+}
+
+// The detonation flare. Created once and left in the scene at zero intensity:
+// adding a light mid-level would recompile every material in the world.
+const blastLight = new THREE.PointLight(0xffd9a0, 0, 520, 1);
+scene.add(blastLight);
+let blastT = 0, blastBoost = 1;
+let theme = Object.assign({}, THEME_DEFAULT);
+
+function applyTheme(t){
+  theme = Object.assign({}, THEME_DEFAULT, t || {});
+  sandCfg = theme.sandstorm;
+  if (!sandField) buildSand();
+  scene.background.setHex(theme.sky);
+  scene.fog.color.setHex(theme.sky);
+  scene.fog.near = theme.fogNear; scene.fog.far = theme.fogFar;
+  sun.color.setHex(theme.sun);
+  sun.intensity = theme.sunI;
+  hemi.intensity = theme.hemiI;
+  hemi.color.setHex(theme.hemiSky);
+  hemi.groundColor.setHex(theme.hemiGround);
+  water.material.color.setHex(theme.water);
+  islandBase.material.color.setHex(theme.island);
+  islandTop.material.color.setHex(theme.islandTop);
+  shore.material.color.setHex(theme.shore);
+}
+
+// battlements: alternating merlons around a rectangular parapet
+function crenellateBox(g, w, d, y, size){
+  const step = size*2;
+  for (let x = -w/2 + size/2; x <= w/2 - size/2 + 0.01; x += step){
+    for (const z of [-d/2 + size/2, d/2 - size/2]){
+      const m = new THREE.Mesh(new THREE.BoxGeometry(size, size*1.3, size), mat(STONE_DARK));
+      m.position.set(x, y, z); g.add(m);
+    }
+  }
+  for (let z = -d/2 + size*1.5; z <= d/2 - size*1.5 + 0.01; z += step){
+    for (const x of [-w/2 + size/2, w/2 - size/2]){
+      const m = new THREE.Mesh(new THREE.BoxGeometry(size, size*1.3, size), mat(STONE_DARK));
+      m.position.set(x, y, z); g.add(m);
+    }
+  }
+}
+// battlements around a round tower
+function crenellateRound(g, r, y, n, size){
+  for (let i=0;i<n;i++){
+    const a = i/n * Math.PI*2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(size, size*1.4, size), mat(STONE_DARK));
+    m.position.set(Math.cos(a)*r, y, Math.sin(a)*r);
+    m.rotation.y = -a;
+    g.add(m);
+  }
+}
+
+function makeStructure(shape, w, h, d, roofed){
+  if (modelCache[shape]){
+    const c = modelCache[shape].clone(true);
+    c.traverse(o=>{ if (o.isMesh && o.material) o.material = o.material.clone(); });
+    return c;
+  }
+  const g = new THREE.Group();
+
+  if (shape === "tower"){
+    const r = Math.min(w, d)/2;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r*1.15, h, 12), mat(STONE));
+    body.position.y = h/2; g.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r*1.2, r*1.2, 1.1, 12), mat(STONE_DARK));
+    band.position.y = h - 1.2; g.add(band);
+    crenellateRound(g, r*1.05, h + 0.5, 8, r*0.42);
+    if (roofed){
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(r*1.25, h*0.45, 12), mat(SLATE));
+      roof.position.y = h + h*0.22 + 1; g.add(roof);
+    }
+    // arrow slit, so the tower reads as occupied rather than a plain cylinder
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.4, 0.5), mat(0x2b2b2b));
+    slit.position.set(0, h*0.6, -r); g.add(slit);
+
+  } else if (shape === "keep"){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(STONE));
+    body.position.y = h/2; g.add(body);
+    crenellateBox(g, w, d, h + 1, 1.6);
+    // corner turrets
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]){
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.2, h*0.35, 10), mat(STONE_DARK));
+      t.position.set(sx*w/2, h + h*0.14, sz*d/2); g.add(t);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 10), mat(SLATE));
+      cap.position.set(sx*w/2, h + h*0.32 + 1, sz*d/2); g.add(cap);
+    }
+    if (roofed){
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.72, h*0.4, 4), mat(TILE));
+      roof.rotation.y = Math.PI/4;
+      roof.position.y = h + h*0.2; g.add(roof);
+    }
+
+  } else if (shape === "wall"){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(STONE));
+    body.position.y = h/2; g.add(body);
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.6, d*1.35), mat(STONE_DARK));
+    walk.position.y = h; g.add(walk);
+    crenellateBox(g, w, d*1.35, h + 1.1, 1.4);
+
+  } else if (shape === "gate"){
+    // two flanking towers with a barbican arch between them
+    for (const sx of [-1, 1]){
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(w*0.2, w*0.23, h, 12), mat(STONE));
+      t.position.set(sx*w*0.34, h/2, 0); g.add(t);
+      crenellateRound(g, w*0.21, h + 0.6, 7, w*0.085);
+      g.children[g.children.length-1].position.x += sx*w*0.34;
+      if (roofed){
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(w*0.26, h*0.35, 12), mat(SLATE));
+        cap.position.set(sx*w*0.34, h + h*0.18 + 0.6, 0); g.add(cap);
+      }
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w*0.5, h*0.35, d), mat(STONE));
+    lintel.position.y = h - h*0.175; g.add(lintel);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(w*0.3, h*0.5, d*0.4), mat(0x4a3524));
+    door.position.set(0, h*0.25, -d*0.35); g.add(door);
+    crenellateBox(g, w*0.5, d, h + 0.6, 1.3);
+
+  } else if (shape === "ziggurat"){
+    // stepped pyramid with a shrine on top and a stair up the face
+    const steps = 4;
+    for (let i=0;i<steps;i++){
+      const f = 1 - i/steps*0.62;
+      const st = new THREE.Mesh(
+        new THREE.BoxGeometry(w*f, h/steps, d*f), mat(i%2 ? theme.stone : STONE_DARK));
+      st.position.y = h/steps*(i + 0.5); g.add(st);
+    }
+    const shrine = new THREE.Mesh(new THREE.BoxGeometry(w*0.26, h*0.3, d*0.26), mat(theme.trim));
+    shrine.position.y = h + h*0.15; g.add(shrine);
+    const stair = new THREE.Mesh(new THREE.BoxGeometry(w*0.18, h*1.05, d*0.55), mat(STONE_DARK));
+    stair.rotation.x = -0.5; stair.position.set(0, h*0.45, -d*0.3); g.add(stair);
+
+  } else if (shape === "obelisk"){
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(w*0.22, w*0.34, h, 4), mat(theme.stone));
+    col.rotation.y = Math.PI/4; col.position.y = h/2; g.add(col);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(w*0.3, h*0.16, 4), mat(theme.trim));
+    cap.rotation.y = Math.PI/4; cap.position.y = h + h*0.08; g.add(cap);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w*0.9, h*0.09, d*0.9), mat(STONE_DARK));
+    base.position.y = h*0.045; g.add(base);
+
+  } else if (shape === "idol"){
+    // plinth, carved head, offering bowl
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w, h*0.42, d), mat(STONE_DARK));
+    plinth.position.y = h*0.21; g.add(plinth);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(w*0.62, h*0.42, d*0.55), mat(theme.stone));
+    head.position.y = h*0.63; g.add(head);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(w*0.72, h*0.09, d*0.2), mat(theme.trim));
+    brow.position.set(0, h*0.72, -d*0.3); g.add(brow);
+    for (const sx of [-1,1]){
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(w*0.12, h*0.07, d*0.12), mat(0x2b2b2b));
+      eye.position.set(sx*w*0.17, h*0.63, -d*0.28); g.add(eye);
+    }
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(w*0.2, w*0.14, h*0.12, 8), mat(theme.trim));
+    bowl.position.set(0, h*0.48, -d*0.55); g.add(bowl);
+
+  } else if (shape === "longhouse"){
+    // low walls under a steep gabled roof
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h*0.45, d), mat(theme.stone));
+    walls.position.y = h*0.225; g.add(walls);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(h*0.5, h*0.5, d*1.06, 3), mat(theme.trim));
+    roof.geometry.rotateX(Math.PI/2);
+    roof.rotation.z = Math.PI/2;
+    roof.position.y = h*0.62; g.add(roof);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, d*1.1), mat(STONE_DARK));
+    ridge.position.y = h*0.62 + h*0.5; g.add(ridge);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(w*0.22, h*0.3, 0.4), mat(0x4a3524));
+    door.position.set(0, h*0.15, -d/2); g.add(door);
+
+  } else if (shape === "lighthouse"){
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(w*0.26, w*0.46, h, 12), mat(0xe8eef1));
+    tower.position.y = h/2; g.add(tower);
+    for (let i=0;i<3;i++){
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(w*0.3 + i*0.02, w*0.36 - i*0.02, h*0.09, 12), mat(0xc4402e));
+      band.position.y = h*(0.22 + i*0.24); g.add(band);
+    }
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(w*0.36, w*0.36, h*0.06, 12), mat(STONE_DARK));
+    gallery.position.y = h*0.93; g.add(gallery);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(w*0.22, w*0.22, h*0.14, 10),
+      new THREE.MeshBasicMaterial({color:0xffe9a8}));
+    lamp.position.y = h + h*0.04; g.add(lamp);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(w*0.3, h*0.14, 12), mat(0x2f3d44));
+    cap.position.y = h + h*0.17; g.add(cap);
+
+  } else if (shape === "pyramid"){
+    // smooth-faced pyramid: a four-sided cone on a plinth, with casing courses
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w*1.08, h*0.05, d*1.08), mat(STONE_DARK));
+    plinth.position.y = h*0.025; g.add(plinth);
+    const core = new THREE.Mesh(new THREE.ConeGeometry(w*0.72, h, 4), mat(theme.stone));
+    core.rotation.y = Math.PI/4;              // square the base to the world
+    core.position.y = h/2 + h*0.05; g.add(core);
+    // a few casing lines so the faces are not a flat wash of colour
+    for (let i=1;i<=3;i++){
+      const f = 1 - i/4.4;
+      const band = new THREE.Mesh(new THREE.ConeGeometry(w*0.72*f + 0.15, h*0.02, 4), mat(STONE_DARK));
+      band.rotation.y = Math.PI/4;
+      band.position.y = h*0.05 + h*(i/4.4); g.add(band);
+    }
+    if (roofed){                              // gilded capstone on the great one
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(w*0.13, h*0.16, 4), mat(0xd9ab33));
+      cap.rotation.y = Math.PI/4;
+      cap.position.y = h*0.99; g.add(cap);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(w*0.12, h*0.14, d*0.1), mat(0x2b2b2b));
+    door.position.set(0, h*0.13, -w*0.53); g.add(door);
+
+  } else if (shape === "pyramid_wip"){
+    // half-built: stepped courses, a flat working top, timber scaffold and ramp
+    const steps = 4;
+    for (let i=0;i<steps;i++){
+      const f = 1 - i*0.19;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(w*f, h/steps, d*f),
+        mat(i%2 ? theme.stone : STONE_DARK));
+      st.position.y = h/steps*(i+0.5); g.add(st);
+    }
+    const timber = mat(0x8a6134);
+    // scaffold poles up two faces, with rails and a working platform
+    for (const sx of [-1,1]){
+      for (const sz of [-1,1]){
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, h*1.18, 6), timber);
+        pole.position.set(sx*w*0.34, h*0.59, sz*d*0.34); g.add(pole);
+      }
+    }
+    for (let lvl=1; lvl<=3; lvl++){
+      const y = h*(lvl*0.3);
+      for (const sz of [-1,1]){
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(w*0.72, 0.3, 0.3), timber);
+        rail.position.set(0, y, sz*d*0.34); g.add(rail);
+      }
+      for (const sx of [-1,1]){
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, d*0.72), timber);
+        rail.position.set(sx*w*0.34, y, 0); g.add(rail);
+      }
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(w*0.5, 0.4, d*0.5), timber);
+    deck.position.y = h*1.02; g.add(deck);
+    // earthen construction ramp running up the front face
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(w*0.28, h*1.25, d*0.5), mat(0xc0a271));
+    ramp.rotation.x = -0.62;
+    ramp.position.set(0, h*0.42, -d*0.62); g.add(ramp);
+
+  } else if (shape === "sphinx"){
+    // recumbent body, forelegs reaching out, nemes headdress
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w*0.6, h*0.42, d), mat(theme.stone));
+    body.position.y = h*0.28; g.add(body);
+    const haunch = new THREE.Mesh(new THREE.BoxGeometry(w*0.7, h*0.3, d*0.35), mat(theme.stone));
+    haunch.position.set(0, h*0.2, d*0.34); g.add(haunch);
+    for (const sx of [-1,1]){
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(w*0.16, h*0.16, d*0.5), mat(theme.stone));
+      leg.position.set(sx*w*0.2, h*0.08, -d*0.42); g.add(leg);
+    }
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(w*0.5, h*0.4, d*0.3), mat(theme.stone));
+    chest.position.set(0, h*0.42, -d*0.28); g.add(chest);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(w*0.34, h*0.26, d*0.22), mat(theme.stone));
+    head.position.set(0, h*0.72, -d*0.32); g.add(head);
+    // headdress: wide flare either side of the face
+    const nemes = new THREE.Mesh(new THREE.BoxGeometry(w*0.56, h*0.24, d*0.18), mat(theme.trim));
+    nemes.position.set(0, h*0.76, -d*0.24); g.add(nemes);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(w*0.36, h*0.06, d*0.06), mat(theme.trim));
+    brow.position.set(0, h*0.8, -d*0.44); g.add(brow);
+
+  } else if (shape === "pylon"){
+    // temple gate: two battered towers with a low doorway between
+    for (const sx of [-1,1]){
+      const tw = new THREE.Mesh(new THREE.CylinderGeometry(w*0.19, w*0.28, h, 4), mat(theme.stone));
+      tw.rotation.y = Math.PI/4;
+      tw.position.set(sx*w*0.32, h/2, 0); g.add(tw);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(w*0.44, h*0.07, d*0.8), mat(theme.trim));
+      cornice.position.set(sx*w*0.32, h*0.98, 0); g.add(cornice);
+      // banner mast against the face
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, h*0.5, 6), mat(0x6b4b2a));
+      mast.position.set(sx*w*0.32, h*1.1, -d*0.35); g.add(mast);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w*0.42, h*0.16, d*0.7), mat(theme.stone));
+    lintel.position.y = h*0.62; g.add(lintel);
+    const gap = new THREE.Mesh(new THREE.BoxGeometry(w*0.3, h*0.54, d*0.3), mat(0x4a3a24));
+    gap.position.set(0, h*0.27, 0); g.add(gap);
+
+  } else if (shape === "colossus"){
+    // seated statue on a plinth, hands on knees, tall crown
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w, h*0.16, d), mat(STONE_DARK));
+    plinth.position.y = h*0.08; g.add(plinth);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(w*0.7, h*0.3, d*0.7), mat(theme.stone));
+    seat.position.y = h*0.3; g.add(seat);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(w*0.5, h*0.34, d*0.4), mat(theme.stone));
+    torso.position.set(0, h*0.6, -d*0.06); g.add(torso);
+    for (const sx of [-1,1]){
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(w*0.12, h*0.3, d*0.16), mat(theme.stone));
+      arm.position.set(sx*w*0.3, h*0.58, -d*0.12); g.add(arm);
+      const knee = new THREE.Mesh(new THREE.BoxGeometry(w*0.18, h*0.14, d*0.3), mat(theme.stone));
+      knee.position.set(sx*w*0.22, h*0.44, -d*0.3); g.add(knee);
+    }
+    const head = new THREE.Mesh(new THREE.BoxGeometry(w*0.26, h*0.2, d*0.24), mat(theme.stone));
+    head.position.set(0, h*0.87, -d*0.06); g.add(head);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(w*0.1, w*0.16, h*0.22, 8), mat(theme.trim));
+    crown.position.set(0, h*1.03, -d*0.06); g.add(crown);
+    const beard = new THREE.Mesh(new THREE.BoxGeometry(w*0.07, h*0.12, d*0.07), mat(theme.trim));
+    beard.position.set(0, h*0.79, -d*0.18); g.add(beard);
+
+  } else if (shape === "monolith"){
+    // a dark slab split by a seam of cold light
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(theme.stone));
+    slab.position.y = h/2; g.add(slab);
+    const seam = glowMesh(new THREE.BoxGeometry(w*0.14, h*0.72, d*1.04));
+    seam.position.y = h*0.5; g.add(seam);
+    for (const sx of [-1,1]){
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(w*0.18, h*0.9, d*0.3), mat(STONE_DARK));
+      rib.position.set(sx*w*0.42, h*0.45, 0); g.add(rib);
+    }
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w*1.15, h*0.07, d*1.15), mat(STONE_DARK));
+    cap.position.y = h; g.add(cap);
+
+  } else if (shape === "beacon"){
+    // squat plinth carrying a caged light
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(w*0.22, w*0.34, h*0.72, 8), mat(theme.stone));
+    col.position.y = h*0.36; g.add(col);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(w*0.3, w*0.18, h*0.14, 8), mat(STONE_DARK));
+    bowl.position.y = h*0.79; g.add(bowl);
+    const core = glowMesh(new THREE.OctahedronGeometry(w*0.24, 0));
+    core.position.y = h*0.95; g.add(core);
+    for (let i=0;i<4;i++){
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.35, h*0.34, 0.35), mat(STONE_DARK));
+      const a = i/4*Math.PI*2;
+      bar.position.set(Math.cos(a)*w*0.26, h*0.93, Math.sin(a)*w*0.26); g.add(bar);
+    }
+
+  } else if (shape === "vault"){
+    // half-buried strongroom, light bleeding from its seams
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h*0.7, d), mat(theme.stone));
+    body.position.y = h*0.35; g.add(body);
+    const dome = new THREE.Mesh(new THREE.CylinderGeometry(w*0.42, w*0.5, h*0.3, 8), mat(STONE_DARK));
+    dome.position.y = h*0.82; g.add(dome);
+    for (const sz of [-1,1]){
+      const seam = glowMesh(new THREE.BoxGeometry(w*0.86, h*0.06, 0.4));
+      seam.position.set(0, h*0.42, sz*d/2); g.add(seam);
+    }
+    const door = glowMesh(new THREE.BoxGeometry(w*0.24, h*0.34, 0.4));
+    door.position.set(0, h*0.2, -d/2 - 0.05); g.add(door);
+
+  } else if (shape === "portal"){
+    // the city's centrepiece: a monumental frame around a sheet of light
+    for (const sx of [-1,1]){
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(w*0.2, h*0.86, d), mat(theme.stone));
+      leg.position.set(sx*w*0.38, h*0.43, 0); g.add(leg);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(w*0.3, h*0.1, d*1.3), mat(STONE_DARK));
+      foot.position.set(sx*w*0.38, h*0.05, 0); g.add(foot);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w, h*0.2, d*1.1), mat(theme.stone));
+    lintel.position.y = h*0.9; g.add(lintel);
+    const sheet = glowMesh(new THREE.BoxGeometry(w*0.56, h*0.72, 0.5));
+    sheet.position.y = h*0.45; g.add(sheet);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(w*1.2, h*0.08, d*1.8), mat(STONE_DARK));
+    step.position.set(0, h*0.04, -d*0.7); g.add(step);
+    const crown = glowMesh(new THREE.OctahedronGeometry(w*0.11, 0));
+    crown.position.y = h*1.06; g.add(crown);
+
+  } else {                                  // "block" — the original ruin
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(theme.stone));
+    body.position.y = h/2; g.add(body);
+    if (roofed){
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.78, 3.6, 4), mat(theme.trim));
+      roof.rotation.y = Math.PI/4;
+      roof.position.y = h + 1.8; g.add(roof);
+    }
+  }
+  return g;
+}
+
+function addTarget(x, z, w, h, d, roofed, shape, hpOverride){
+  shape = shape || "block";
+  const m = makeStructure(shape, w, h, d, roofed);
+  m.position.set(x, 0.9, z);                // groups are built from their base up
+  levelGroup.add(m);
+  // a level may declare its own health for a landmark structure
+  const hp = hpOverride || ((SHAPE_HP[shape] || 3) + (roofed ? 1 : 0));
+  m.userData = {hp:hp, maxHp:hp, roofed:!!roofed, shape:shape, base:h, alive:true,
+                kind:"structure", bulk:w*h*d};
+  m.updateMatrixWorld(true);
+  m.userData.box = new THREE.Box3().setFromObject(m);
+  targets.push(m);
+}
+
+function addRock(x, z, r){
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat(theme.rock));
+  m.position.set(x, r*0.7 + 0.9, z);
+  m.rotation.set(Math.random(), Math.random(), Math.random());
+  levelGroup.add(m);
+  m.userData = {hp:2, maxHp:2, base:r, alive:true, kind:"rock"};
+  m.userData.box = new THREE.Box3().setFromObject(m);
+  targets.push(m);
+}
+
+/* Props are scenery: they take no damage and block nothing. Levels use them
+   to sell a place — half-buried masonry, fallen columns, drifted rubble. */
+function buildProps(list){
+  if (!list) return;
+  for (const p of list){
+    const [x, z, kind, rot, scale] = p;
+    const g = new THREE.Group();
+    const k = scale || 1;
+
+    if (kind === "buried"){
+      // a slab sunk at an angle, as if the sand has half-swallowed it
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(9*k, 3*k, 6*k), mat(theme.stone));
+      slab.rotation.set(0.42, 0.3, 0.16);
+      slab.position.y = 0.4*k; g.add(slab);
+      const chip = new THREE.Mesh(new THREE.BoxGeometry(4*k, 2*k, 3*k), mat(STONE_DARK));
+      chip.rotation.set(0.2, -0.6, 0.5);
+      chip.position.set(6*k, 0.2*k, 2*k); g.add(chip);
+
+    } else if (kind === "column"){
+      // a toppled column, part sunk, with its drum broken off
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.5*k, 1.6*k, 14*k, 8), mat(theme.stone));
+      shaft.rotation.set(Math.PI/2, 0, 0.22);
+      shaft.position.y = 1.0*k; g.add(shaft);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.7*k, 1.7*k, 2.4*k, 8), mat(STONE_DARK));
+      drum.rotation.set(Math.PI/2, 0, 0.7);
+      drum.position.set(2.5*k, 0.9*k, 9*k); g.add(drum);
+
+    } else if (kind === "rubble"){
+      for (let i=0;i<5;i++){
+        const r = (0.9 + Math.random()*1.6)*k;
+        const b = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat(theme.rock));
+        b.position.set((Math.random()-0.5)*10*k, r*0.4, (Math.random()-0.5)*10*k);
+        b.rotation.set(Math.random(), Math.random(), Math.random());
+        g.add(b);
+      }
+    }
+    g.position.x = x; g.position.z = z; g.position.y = 0.9;
+    g.rotation.y = rot || 0;
+    levelGroup.add(g);
+  }
+}
+
+// Every target must sit inside the yaw cone AND inside max flat range,
+// or the player simply cannot reach it. Catches level-design mistakes early.
+function auditLevel(){
+  const modes = [
+    {name:"round shot", v:T.muzzleSpeed},
+    {name:"missiles",   v:ROCKET_SPEED}
+  ];
+  const bad = [];
+  for (const t of targets){
+    const dx = t.position.x - cannonPivot.position.x;
+    const dz = t.position.z - cannonPivot.position.z;
+    const ang = Math.abs(Math.atan2(Math.abs(dx), Math.abs(dz))/DEG);
+    const dist = Math.hypot(dx, dz);
+    for (const m of modes){
+      const R = m.v*m.v/T.gravity;
+      const near = R*Math.sin(2*T.pitchMin*DEG);   // flattest shot still overshoots inside this
+      const far  = R*Math.sin(2*T.pitchMax*DEG);
+      let why = null;
+      if (ang > T.yawLimit) why = "outside aim cone";
+      else if (dist > Math.min(R, far)) why = "beyond max range";
+      else if (dist < near) why = "too close — flattest shot overshoots";
+      if (why) bad.push({ammo:m.name, x:t.position.x.toFixed(0), z:t.position.z.toFixed(0),
+                         yaw:ang.toFixed(1), dist:dist.toFixed(0), why:why});
+    }
+  }
+  if (bad.length){
+    console.warn("Unreachable targets in \"" + LEVELS[levelIndex].name + "\":");
+    console.table(bad);
+    toast(bad.length + " target(s) unreachable — see console");
+  } else {
+    const win = modes.map(m=>{
+      const R = m.v*m.v/T.gravity;
+      return m.name + " " + (R*Math.sin(2*T.pitchMin*DEG)).toFixed(0) + "-" +
+             Math.min(R, R*Math.sin(2*T.pitchMax*DEG)).toFixed(0) + "m";
+    }).join(", ");
+    console.log("Level \"" + LEVELS[levelIndex].name + "\": all " +
+      targets.length + " targets reachable (cone ±" + T.yawLimit + "°, " + win + ")");
+  }
+}
+
+function buildLevel(idx){
+  levelIndex = idx;
+  const L = LEVELS[idx];
+
+  // clear anything the previous level owned
+  while (levelGroup.children.length) levelGroup.remove(levelGroup.children[0]);
+  targets.length = 0;
+  for (const g of gold.slice()) removeGold(g);
+  for (const v of vehicles.slice()){ scene.remove(v.mesh); }
+  vehicles.length = 0;
+  for (const m of missiles){ scene.remove(m); }
+  missiles.length = 0;
+  for (const n of nukes) scene.remove(n.g);
+  nukes.length = 0;
+  blastT = 0; blastLight.intensity = 0;
+  for (const f of fallouts){ scene.remove(f.pts); f.geo.dispose(); f.mat.dispose(); }
+  fallouts.length = 0;
+
+  applyTheme(L.theme);
+  for (const s of L.structures) addTarget(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]);
+  buildProps(L.props);
+  for (const r of L.rocks) addRock(r[0], r[1], r[2]);
+  for (let i=0;i<L.columns.n;i++){
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,9,8), mat(0xd7cdb6));
+    c.position.set(L.columns.x + i*L.columns.gap, 5.4, L.columns.z);
+    levelGroup.add(c);
+  }
+
+  banked = 0; spilled = 0; lost = 0; shots = 0;
+  truckSlots = L.truckSlots + up("convoy");
+  shipSlots  = L.shipSlots  + up("convoy");
+  hullSaves = up("hulls");
+  nukesLeft  = up("nuke") ? 2 : 0;
+  splitsLeft = up("mirv") ? 2 : 0;
+  truckTimer = 2; shipTimer = 4;
+  timeLeft = L.time;
+  cooldown = 0;
+  auditLevel();
+  updatePanel();
+}
+
+/* =========================================================
+   RETICLE + ARC
+   ========================================================= */
+const AIM_RED = 0xff2f2f;
+const redMat = ()=>new THREE.MeshBasicMaterial({
+  color:AIM_RED, transparent:true, opacity:0.95, side:THREE.DoubleSide,
+  depthTest:false});                      // draws over the ruins, never buried
+
+const reticle = new THREE.Group();
+reticle.renderOrder = 999;
+
+// ring
+const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.4, 28), redMat());
+ring.rotation.x = -Math.PI/2;
+reticle.add(ring);
+
+// four ticks pointing at the centre, leaving the middle clear
+const tick = (len, off, axis)=>{
+  const bar = new THREE.Mesh(
+    new THREE.PlaneGeometry(axis === "x" ? len : 0.55, axis === "x" ? 0.55 : len),
+    redMat());
+  bar.rotation.x = -Math.PI/2;
+  bar.position.set(axis === "x" ? off : 0, 0.02, axis === "x" ? 0 : off);
+  reticle.add(bar);
+};
+tick(3.2,  5.2, "x"); tick(3.2, -5.2, "x");
+tick(3.2,  5.2, "z"); tick(3.2, -5.2, "z");
+
+// a stem so the mark reads against a tall building as well as flat ground
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 5, 6), redMat());
+stem.position.y = 2.5;
+reticle.add(stem);
+const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), redMat());
+reticle.add(pip);
+scene.add(reticle);
+
+const ARC_PTS = 26;
+const arcGeo = new THREE.BufferGeometry();
+arcGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ARC_PTS*3), 3));
+scene.add(new THREE.Points(arcGeo, new THREE.PointsMaterial({
+  color:AIM_RED, size:0.6, transparent:true, opacity:0.55})));
+
+/* =========================================================
+   AIM + INPUT
+   ========================================================= */
+let yaw = 0, pitch = 26, yawTarget = 0, pitchTarget = 26;
+let mode = "mouse";          // "mouse" | "touch" | "tilt"
+let tiltEvents = 0;          // how many orientation readings have actually landed
+let lastBeta = 0, lastGamma = 0;
+
+addEventListener("mousemove", e=>{
+  if (mode !== "mouse") return;
+  const nx = (e.clientX/innerWidth)*2 - 1, ny = (e.clientY/innerHeight)*2 - 1;
+  yawTarget = clamp(-nx*T.yawLimit, -T.yawLimit, T.yawLimit);
+  pitchTarget = lerp(T.pitchMax, T.pitchMin, clamp((ny+1)/2, 0, 1));
+});
+
+let beta0 = null, gamma0 = null;
+function onOrient(e){
+  if (e.beta === null || e.gamma === null) return;   // sensor present but silent
+  tiltEvents++;
+  lastBeta = e.beta; lastGamma = e.gamma;
+  mode = "tilt";
+  if (beta0 === null){ beta0 = e.beta; gamma0 = e.gamma; }
+  let dg = e.gamma - gamma0, db = e.beta - beta0;
+  if (dg > 180) dg -= 360; if (dg < -180) dg += 360;
+  if (db > 180) db -= 360; if (db < -180) db += 360;
+  yawTarget = clamp(dg*T.tiltYawGain, -T.yawLimit, T.yawLimit);
+  pitchTarget = clamp(26 - db*T.tiltPitchGain, T.pitchMin, T.pitchMax);
+}
+
+// --- touch drag: works everywhere, and covers us when sensors are blocked ----
+const DRAG_YAW = 0.16, DRAG_PITCH = 0.13;   // degrees of aim per pixel dragged
+let drag = null;
+function onDown(e){
+  if (e.target && e.target.closest && e.target.closest("button")) return;
+  if (e.pointerType === "touch"){
+    drag = {x:e.clientX, y:e.clientY, moved:0, t:performance.now()};
+    if (mode === "mouse") mode = "touch";
+  } else {
+    fire();
+  }
+}
+function onMove(e){
+  if (!drag || e.pointerType !== "touch") return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (mode === "tilt") return;               // tilt wins when it is alive
+  yawTarget   = clamp(yawTarget   - dx*DRAG_YAW,   -T.yawLimit, T.yawLimit);
+  pitchTarget = clamp(pitchTarget - dy*DRAG_PITCH, T.pitchMin,  T.pitchMax);
+}
+function onUp(e){
+  if (!drag) return;
+  const quick = performance.now() - drag.t < 400;
+  if (drag.moved < 12 && quick) fire();      // a tap is a shot; a drag is aiming
+  drag = null;
+}
+addEventListener("pointerdown", onDown);
+addEventListener("pointermove", onMove);
+addEventListener("pointerup", onUp);
+addEventListener("pointercancel", ()=>{ drag = null; });
+
+function aimBasis(){
+  const y = yaw*DEG, p = pitch*DEG;
+  const dir = new THREE.Vector3(-Math.sin(y)*Math.cos(p), Math.sin(p), -Math.cos(y)*Math.cos(p));
+  const origin = new THREE.Vector3(
+    cannonPivot.position.x + dir.x*MUZZLE_LEN,
+    cannonPivot.position.y + 1.1 + dir.y*MUZZLE_LEN,
+    cannonPivot.position.z + dir.z*MUZZLE_LEN);
+  return {dir, origin};
+}
+function predict(){
+  const {dir, origin} = aimBasis();
+  const p = origin.clone(), v = dir.clone().multiplyScalar(SPEED());
+  const dt = 0.05, pts = [];
+  for (let i=0;i<400;i++){
+    pts.push(p.x, p.y, p.z);
+    v.y -= T.gravity*dt;
+    p.addScaledVector(v, dt);
+    if (p.y <= 0 && v.y < 0) break;
+  }
+  return {impact:p.clone(), path:pts};
+}
+
+/* =========================================================
+   SOUND
+   Synthesised with Web Audio rather than loaded files: no assets to license,
+   no download, and the mix is tunable in code. Swap in Howler + real samples
+   once the art pass lands.
+   ========================================================= */
+const Sound = (function(){
+  let ctx = null, master = null, noiseBuf = null, muted = false;
+
+  function init(){
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.55;
+    master.connect(ctx.destination);
+    const n = ctx.sampleRate * 1.5;
+    noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i=0;i<n;i++) d[i] = Math.random()*2 - 1;
+  }
+  function ready(){
+    if (!ctx || muted) return false;
+    if (ctx.state === "suspended") ctx.resume();
+    return true;
+  }
+  // filtered noise burst — impacts, crumbles, splashes
+  function noise(dur, filterType, f0, f1, gain, q){
+    if (!ready()) return;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = filterType; flt.Q.value = q || 1;
+    flt.frequency.setValueAtTime(f0, ctx.currentTime);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(f1,30), ctx.currentTime+dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime+dur);
+    src.connect(flt); flt.connect(g); g.connect(master);
+    src.start(); src.stop(ctx.currentTime + dur);
+  }
+  // pitched blip — chimes, banking, warning ticks
+  function tone(f0, f1, dur, type, gain, delay){
+    if (!ready()) return;
+    const t = ctx.currentTime + (delay||0);
+    const o = ctx.createOscillator(); o.type = type || "sine";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(f1,20), t+dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0008, t+dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+
+  return {
+    init, isMuted:()=>muted,
+    toggle(){ muted = !muted; if (!muted) init(); return muted; },
+    fire(){ noise(0.45, "lowpass", 900, 90, 0.55); tone(120, 38, 0.35, "sine", 0.5); },
+    // heavy launch: a slow low thump with a long tail
+    nukeLaunch(){ noise(0.9, "lowpass", 700, 60, 0.6);
+                  tone(90, 30, 0.9, "sine", 0.5);
+                  tone(300, 120, 0.5, "triangle", 0.12); },
+    // detonation: crack, roar, then a long rolling rumble
+    nuke(){
+      noise(0.25, "highpass", 2000, 6000, 0.5);
+      noise(3.2, "lowpass", 1400, 40, 0.75);
+      tone(70, 22, 2.6, "sine", 0.6);
+      tone(140, 35, 1.8, "sawtooth", 0.28, 0.08);
+      noise(2.4, "lowpass", 300, 60, 0.4, 0.6);
+    },
+    // secondary detonation: tighter and higher than the main event
+    nukeSub(){ noise(0.18, "highpass", 2500, 6000, 0.35);
+               noise(1.9, "lowpass", 1500, 70, 0.55);
+               tone(110, 34, 1.5, "sine", 0.4); },
+    // the shell coming apart: a metallic crack and three quick whooshes
+    split(){ noise(0.14, "bandpass", 2600, 1200, 0.4, 2.2);
+             for (let i=0;i<3;i++) noise(0.4, "bandpass", 600, 2600, 0.22, 0.8); },
+    // launch whoosh: a rising hiss over a short ignition thump
+    rocket(){ noise(0.7, "bandpass", 400, 3200, 0.4, 0.7);
+              tone(180, 900, 0.5, "sawtooth", 0.16);
+              noise(0.12, "lowpass", 600, 200, 0.35); },
+    thud(){ noise(0.18, "lowpass", 700, 200, 0.3); },
+    splash(){ noise(0.3, "bandpass", 1800, 500, 0.25, 0.8); },
+    crack(){ noise(0.22, "bandpass", 1400, 600, 0.35, 1.4); },
+    crumble(){ noise(0.7, "lowpass", 1200, 120, 0.5); tone(90, 45, 0.5, "triangle", 0.25); },
+    coin(){ tone(1180, 1180, 0.09, "triangle", 0.18);
+            tone(1560, 1560, 0.1, "triangle", 0.14, 0.06); },
+    bank(){ tone(660, 660, 0.12, "square", 0.16);
+            tone(990, 990, 0.18, "square", 0.16, 0.1); },
+    wreck(){ noise(0.8, "lowpass", 1600, 70, 0.6); tone(200, 45, 0.7, "sawtooth", 0.35); },
+    tick(){ tone(1400, 1400, 0.05, "square", 0.1); },
+    horn(){ tone(520, 520, 0.35, "sawtooth", 0.2);
+            tone(392, 392, 0.45, "sawtooth", 0.2, 0.3);
+            tone(262, 262, 0.7, "sawtooth", 0.2, 0.65); }
+  };
+})();
+
+/* =========================================================
+   GOLD
+   ========================================================= */
+const goldGeo = new THREE.OctahedronGeometry(1.5, 0);
+const goldMat = new THREE.MeshPhongMaterial({
+  color:0xe0a53f, flatShading:true, shininess:40, specular:0xfff0c0});
+const gold = [];      // {mesh, value, claimedBy, hop}
+let banked = 0, spilled = 0, lost = 0;
+
+function spawnGold(at, value){
+  const m = new THREE.Mesh(goldGeo, goldMat);
+  m.position.copy(at);
+  scene.add(m);
+  const g = {
+    mesh:m, value:value, claimedBy:null,
+    vel:new THREE.Vector3((Math.random()-0.5)*14, 6+Math.random()*8, (Math.random()-0.5)*14),
+    settled:false, spin:Math.random()*0.06+0.02
+  };
+  gold.push(g);
+  spilled += value;
+  Sound.coin();
+  return g;
+}
+function removeGold(g){
+  const i = gold.indexOf(g);
+  if (i >= 0) gold.splice(i,1);
+  scene.remove(g.mesh);
+}
+// gold falls out of a wreck with a little hop, then rests on the ground
+function stepGold(g, dt){
+  if (g.settled){ g.mesh.rotation.y += g.spin; return; }
+  g.vel.y -= T.gravity*dt;
+  g.mesh.position.addScaledVector(g.vel, dt);
+  g.mesh.rotation.x += 0.08; g.mesh.rotation.y += 0.1;
+  const floor = 1.9;
+  if (g.mesh.position.y <= floor){
+    g.mesh.position.y = floor;
+    if (Math.abs(g.vel.y) < 6){ g.settled = true; g.mesh.rotation.set(0,0,0); }
+    else { g.vel.y *= -0.35; g.vel.x *= 0.5; g.vel.z *= 0.5; }
+  }
+}
+
+/* =========================================================
+   VEHICLES
+   ========================================================= */
+const vehicles = [];
+let truckSlots = T.truckSlots, shipSlots = T.shipSlots;
+let hullSaves = 0;
+let truckTimer = 2, shipTimer = 4;
+
+/* ---------------------------------------------------------------
+   Vehicle art. Two paths:
+   (a) drop Kenney GLB files next to this page and fill in MODELS below —
+       they are CC0, so no attribution or licence tracking is needed;
+   (b) otherwise these built-in low-poly meshes are used.
+   Models load asynchronously and swap in over the placeholder, so a
+   missing or slow file never blocks play.
+   --------------------------------------------------------------- */
+const MODELS = {
+  // Vehicles, e.g. truck: {url:"models/truck.glb", scale:3.2, yaw:Math.PI}
+  truck: null,
+  ship:  null,
+  // Castle pieces from Kenney's Tower Defense Kit (CC0). Point each at the
+  // GLB you want; anything left null uses the built-in geometry below.
+  // Models are auto-scaled to the level's declared w/h/d, so the layout and
+  // the hit boxes stay correct whatever the source model's native size is.
+  tower: null,
+  keep:  null,
+  wall:  null,
+  gate:  null
+};
+const modelCache = {};
+function loadModels(){
+  if (typeof THREE.GLTFLoader !== "function") return;
+  const loader = new THREE.GLTFLoader();
+  for (const kind of Object.keys(MODELS)){
+    const cfg = MODELS[kind];
+    if (!cfg) continue;
+    loader.load(cfg.url, gltf=>{
+      const root = gltf.scene;
+      root.scale.setScalar(cfg.scale || 1);
+      root.rotation.y = cfg.yaw || 0;
+      modelCache[kind] = root;
+      console.log("loaded model: " + kind);
+    }, undefined, err=>console.warn("Could not load " + kind + " model:", err));
+  }
+}
+
+function wheels(g, halfW, zs, r){
+  for (const z of zs){
+    for (const side of [-1, 1]){
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.9, 8), mat(0x24282b));
+      w.geometry.rotateZ(Math.PI/2);
+      w.position.set(side*halfW, r, z);
+      g.add(w);
+    }
+  }
+}
+
+function makeTruck(){
+  if (modelCache.truck) return modelCache.truck.clone(true);
+  const g = new THREE.Group();
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.8, 8), mat(0x2f3d36));
+  chassis.position.y = 1.5; g.add(chassis);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 4.6), mat(0x4d6f5c));
+  bed.position.set(0, 2.9, 1.2); g.add(bed);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.4, 2.6), mat(0x3d5c4a));
+  cab.position.set(0, 3.1, -2.4); g.add(cab);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 0.3), mat(0x9fc6cf));
+  glass.position.set(0, 3.6, -3.7); g.add(glass);
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 2.2, 6), mat(0x2b2b2b));
+  stack.position.set(-1.4, 4.6, -1.3); g.add(stack);
+  wheels(g, 1.9, [-2.6, 0.6, 2.6], 1.2);
+  return g;
+}
+
+function makeShip(){
+  if (modelCache.ship) return modelCache.ship.clone(true);
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 10), mat(0x6b543f));
+  hull.position.y = 1.3; g.add(hull);
+  // bow: a box turned 45° so the prow comes to a point
+  const bow = new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 4), mat(0x6b543f));
+  bow.rotation.y = Math.PI/4;
+  bow.position.set(0, 1.3, -5.4);
+  bow.scale.set(1, 1, 0.75);
+  g.add(bow);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 10.4), mat(0x8a6f52));
+  rail.position.y = 2.7; g.add(rail);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 9), mat(0xa98a63));
+  deck.position.y = 2.75; g.add(deck);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2, 2.6), mat(0x54402f));
+  cabin.position.set(0, 3.8, 3.4); g.add(cabin);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 10, 6), mat(0x3d3128));
+  mast.position.set(0, 7.4, -0.6); g.add(mast);
+  const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 6, 6), mat(0x3d3128));
+  yard.geometry.rotateZ(Math.PI/2);
+  yard.position.set(0, 10.4, -0.6); g.add(yard);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.4), new THREE.MeshPhongMaterial({
+    color:0xe6dcc6, flatShading:true, shininess:0, side:THREE.DoubleSide}));
+  sail.position.set(0, 7.6, -0.55); g.add(sail);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshPhongMaterial({
+    color:0xd4553f, flatShading:true, shininess:0, side:THREE.DoubleSide}));
+  flag.position.set(0.9, 12.1, -0.6); g.add(flag);
+  return g;
+}
+
+// cargo indicator: little gold blocks stacked on the deck
+function cargoMarker(v){
+  if (v.marker){ v.mesh.remove(v.marker); v.marker = null; }
+  if (v.load <= 0) return;
+  const h = 0.6 + (v.load / v.cap) * 3.2;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, h, 3.2), goldMat);
+  m.position.y = (v.kind === "truck" ? 4.0 : 3.0) + h/2;
+  v.mesh.add(m);
+  v.marker = m;
+}
+
+function spawnVehicle(kind){
+  const isTruck = kind === "truck";
+  const mesh = isTruck ? makeTruck() : makeShip();
+  const start = isTruck
+    ? new THREE.Vector3(BRIDGE_X, 1.8, BASE.z)
+    : new THREE.Vector3(LANE_X, 0.4, -14);
+  mesh.position.copy(start);
+  scene.add(mesh);
+  const v = {
+    kind, mesh, load:0, cap:isTruck ? T.truckCap : T.shipCap,
+    speed:isTruck ? T.truckSpeed : T.shipSpeed,
+    y:isTruck ? 1.8 : 0.4,
+    home:start.clone(), state:"seek", path:[], target:null,
+    loadTimer:0, marker:null, bob:Math.random()*6
+  };
+  // a visible lamp, lit or not — on dark levels this is what you steer by
+  if (theme.vehicleLight){
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(kind === "truck" ? 0.7 : 0.9, 8, 6),
+      new THREE.MeshBasicMaterial({color:theme.vehicleLight.color}));
+    lamp.position.set(0, kind === "truck" ? 4.4 : 9.2, kind === "truck" ? -3.6 : -1);
+    lamp.userData.noTint = true;
+    mesh.add(lamp);
+    v.lamp = lamp;
+  }
+  vehicles.push(v);
+  return v;
+}
+
+// route waypoints: trucks use the bridge, ships use the water lane
+/* Routing is side-aware. The old version always began a run at the HOME
+   bridgehead, so a truck that had already crossed and wanted a second pile
+   drove from the island straight back across open water to reach it.
+   Now the crossing waypoints are only inserted when the vehicle actually
+   has to change banks. */
+const SIDE_HOME = 0, SIDE_ISLAND = 1;
+function sideOf(z){ return z < WATER_FAR ? SIDE_ISLAND : SIDE_HOME; }
+
+function routeTo(v, dest){
+  const from = sideOf(v.mesh.position.z), to = sideOf(dest.z);
+  const path = [];
+  if (from !== to){
+    if (v.kind === "truck"){
+      // trucks may only cross on the bridge deck, never on the water
+      const near = new THREE.Vector3(BRIDGE_X, v.y, WATER_NEAR + 4);
+      const far  = new THREE.Vector3(BRIDGE_X, v.y, WATER_FAR - 6);
+      path.push(from === SIDE_HOME ? near : far);
+      path.push(from === SIDE_HOME ? far  : near);
+    } else {
+      const near = new THREE.Vector3(LANE_X, v.y, WATER_NEAR - 6);
+      path.push(near);
+    }
+  }
+  path.push(dest.clone());
+  return path;
+}
+
+function routeOut(v, g){
+  const p = g.mesh.position;
+  if (v.kind === "truck") return routeTo(v, new THREE.Vector3(p.x, v.y, p.z + 5));
+  // a ship works from the shoreline rather than driving inland
+  return routeTo(v, new THREE.Vector3(clamp(p.x, -62, 62), v.y, WATER_FAR + 6));
+}
+function routeHome(v){
+  return routeTo(v, v.home.clone());
+}
+
+// nearest unclaimed pile this vehicle can actually reach
+function findGold(v){
+  let best = null, bestD = Infinity;
+  for (const g of gold){
+    if (g.claimedBy) continue;
+    const p = g.mesh.position;
+    if (v.kind === "ship"){
+      // a ship works from the shoreline, so only coastal piles are in reach
+      if (p.z < WATER_FAR - up("reach")) continue;
+      if (Math.abs(p.x) > 66) continue;
+    }
+    const d = p.distanceToSquared(v.mesh.position);
+    if (d < bestD){ bestD = d; best = g; }
+  }
+  return best;
+}
+
+const tether = new THREE.Line(
+  new THREE.BufferGeometry().setAttribute("position",
+    new THREE.BufferAttribute(new Float32Array(6), 3)),
+  new THREE.LineBasicMaterial({color:0xe0a53f, transparent:true, opacity:0.7}));
+tether.visible = false;
+scene.add(tether);
+let tetherTimer = 0;
+
+function faceAlong(v, to){
+  const d = to.clone().sub(v.mesh.position);
+  if (d.lengthSq() > 0.001) v.mesh.rotation.y = Math.atan2(d.x, d.z) + Math.PI;
+}
+
+function stepVehicle(v, dt){
+  if (v.kind === "ship"){ v.bob += dt; v.mesh.position.y = v.y + Math.sin(v.bob*2)*0.25; }
+
+  if (v.state === "seek"){
+    const g = findGold(v);
+    if (g){
+      g.claimedBy = v;
+      v.target = g;
+      v.path = routeOut(v, g);
+      v.state = "out";
+    } else if (v.load > 0){
+      v.path = routeHome(v); v.state = "back";
+    } else if (v.mesh.position.distanceTo(v.home) > 3){
+      v.path = routeHome(v); v.state = "back";
+    }
+    return;
+  }
+
+  if (v.state === "load"){
+    v.loadTimer -= dt;
+    if (v.target){
+      tether.visible = true; tetherTimer = 0.1;
+      const a = tether.geometry.attributes.position.array;
+      a[0]=v.mesh.position.x; a[1]=v.mesh.position.y+3; a[2]=v.mesh.position.z;
+      a[3]=v.target.mesh.position.x; a[4]=v.target.mesh.position.y; a[5]=v.target.mesh.position.z;
+      tether.geometry.attributes.position.needsUpdate = true;
+    }
+    if (v.loadTimer <= 0){
+      if (v.target){
+        v.load += v.target.value;
+        spilled -= v.target.value;
+        removeGold(v.target);
+        v.target = null;
+        cargoMarker(v);
+      }
+      v.state = (v.load >= v.cap) ? "back" : "seek";
+      if (v.state === "back") v.path = routeHome(v);
+    }
+    return;
+  }
+
+  // moving
+  if (!v.path.length){
+    if (v.state === "out"){
+      v.state = "load"; v.loadTimer = T.loadTime;
+    } else {                       // arrived home
+      banked += v.load;
+      if (v.load > 0){ flashScore(); Sound.bank(); }
+      v.load = 0; cargoMarker(v);
+      v.state = "seek";
+    }
+    return;
+  }
+  const wp = v.path[0];
+  faceAlong(v, wp);
+  const step = v.speed*dt;
+  const d = wp.clone().sub(v.mesh.position); d.y = 0;
+  if (d.length() <= step){
+    v.mesh.position.x = wp.x; v.mesh.position.z = wp.z;
+    v.path.shift();
+  } else {
+    d.normalize().multiplyScalar(step);
+    v.mesh.position.x += d.x; v.mesh.position.z += d.z;
+  }
+}
+
+function wreck(v, at){
+  Sound.wreck();
+  burst(at, 0xff7a4d, 5);
+  if (v.target) v.target.claimedBy = null;
+  if (v.load > 0){
+    lost += v.load;
+    toast("−" + v.load + " gold sunk");
+  }
+  scene.remove(v.mesh);
+  vehicles.splice(vehicles.indexOf(v), 1);
+  // reinforced hulls buy back a slot; otherwise it is gone for the level
+  if (hullSaves > 0){
+    hullSaves--;
+    if (v.load === 0) toast("hull salvaged · " + hullSaves + " left");
+  } else {
+    if (v.load === 0) toast(v.kind === "truck" ? "truck wrecked" : "ship sunk");
+    if (v.kind === "truck") truckSlots--; else shipSlots--;
+  }
+  updatePanel();
+}
+
+/* =========================================================
+   MISSILES
+   ========================================================= */
+const missileGeo = new THREE.SphereGeometry(1.1, 10, 8);
+const missileMat = new THREE.MeshPhongMaterial({
+  color:0x2b353c, flatShading:true, shininess:0, specular:0x000000});
+const rocketBody = new THREE.MeshPhongMaterial({
+  color:0xd8d2c4, flatShading:true, shininess:20, specular:0x554433});
+const rocketTrim = new THREE.MeshPhongMaterial({
+  color:0xc4402e, flatShading:true, shininess:0});
+
+const nukeSkin = new THREE.MeshPhongMaterial({
+  color:0x3f4a52, flatShading:true, shininess:30, specular:0x776655});
+const nukeBand = new THREE.MeshPhongMaterial({
+  color:0xd8b23a, flatShading:true, shininess:0});
+const nukeRed = new THREE.MeshPhongMaterial({
+  color:0xc4402e, flatShading:true, shininess:0});
+
+// a fat finned bomb, deliberately unmistakable in flight.
+// The triple wears crimson banding and three nose pods so you can tell at a
+// glance which special round is in the air.
+function makeNuke(triple){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 5, 10), nukeSkin);
+  body.geometry.rotateX(Math.PI/2);
+  g.add(body);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), nukeSkin);
+  nose.position.z = -2.5; g.add(nose);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.6, 10), nukeSkin);
+  tail.geometry.rotateX(Math.PI/2); tail.position.z = 3.6; g.add(tail);
+  const bandMat = triple ? nukeRed : nukeBand;
+  for (const band of [-1.2, 0.6]){
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.62, 0.6, 10), bandMat);
+    b.geometry.rotateX(Math.PI/2); b.position.z = band; g.add(b);
+  }
+  if (triple){
+    // three sub-warheads clustered under the nose
+    for (let i=0;i<3;i++){
+      const a = i*Math.PI*2/3;
+      const pod = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 8), nukeRed);
+      pod.geometry.rotateX(-Math.PI/2);
+      pod.position.set(Math.cos(a)*0.85, Math.sin(a)*0.85, -2.2);
+      g.add(pod);
+    }
+  }
+  for (let i=0;i<4;i++){
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 2.2), bandMat);
+    fin.position.set(0, 1.7, 3.6);
+    const pv = new THREE.Object3D();
+    pv.rotation.z = i*Math.PI/2 + Math.PI/4;
+    pv.add(fin); g.add(pv);
+  }
+  g.userData.isRocket = true;
+  return g;
+}
+
+// round shot is a sphere; a missile is a finned rocket built along -Z so that
+// lookAt() can point it down its own velocity vector
+function makeProjectile(){
+  if (!ROCKETS()) return new THREE.Mesh(missileGeo, missileMat);
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 4, 8), rocketBody);
+  body.geometry.rotateX(Math.PI/2);
+  g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.6, 8), rocketTrim);
+  nose.geometry.rotateX(-Math.PI/2);
+  nose.position.z = -2.8;
+  g.add(nose);
+  for (let i=0;i<3;i++){
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 1.4), rocketTrim);
+    fin.position.set(0, 0.85, 1.7);
+    const pivot = new THREE.Object3D();
+    pivot.rotation.z = i * Math.PI*2/3;
+    pivot.add(fin);
+    g.add(pivot);
+  }
+  g.userData.isRocket = true;
+  return g;
+}
+const missiles = [];
+let cooldown = 0, shots = 0;
+
+function fire(){
+  if (cooldown > 0 || !running || paused) return;
+  const {dir, origin} = aimBasis();
+  // triples are the scarcer, showier round, so they go first
+  const kind = splitsLeft > 0 ? "triple" : (nukesLeft > 0 ? "atomic" : null);
+  if (kind === "triple") splitsLeft--;
+  else if (kind === "atomic") nukesLeft--;
+  const m = kind ? makeNuke(kind === "triple") : makeProjectile();
+  m.position.copy(origin);
+  m.userData.vel = dir.clone().multiplyScalar(SPEED());   // same flight as normal, so aim is unchanged
+  m.userData.rocket = !!kind || ROCKETS();
+  m.userData.nuke = kind;                                 // "atomic" | "triple" | null
+  scene.add(m); missiles.push(m);
+  cooldown = RELOAD(); shots++; shake = 0.55;
+  if (m.userData.nuke) Sound.nukeLaunch();
+  else if (ROCKETS()) Sound.rocket(); else Sound.fire();
+  barrelPivot.userData.recoil = 1;
+}
+addEventListener("keydown", e=>{ if (e.code === "Space"){ e.preventDefault(); fire(); } });
+
+/* The mushroom: fireball, ground shockwave, rising stem and cap, all faded out
+   over a few seconds by the frame loop. Materials are unlit so the cloud stays
+   bright even on the pitch-dark levels. */
+const nukes = [];
+function nukeFx(pos, radius){
+  const sc = radius / 36;          // effects scale with the blast they belong to
+  const g = new THREE.Group();
+  g.position.set(pos.x, 0, pos.z);
+
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(6*sc, 1),
+    new THREE.MeshBasicMaterial({color:0xfff3c4, transparent:true}));
+  ball.position.y = 6*sc; g.add(ball);
+
+  const wave = new THREE.Mesh(new THREE.RingGeometry(4*sc, 7*sc, 40),
+    new THREE.MeshBasicMaterial({color:0xffd08a, transparent:true,
+      side:THREE.DoubleSide, depthWrite:false}));
+  wave.rotation.x = -Math.PI/2; wave.position.y = 1.2; g.add(wave);
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(4.5*sc, 8*sc, 30*sc, 12),
+    new THREE.MeshBasicMaterial({color:0xe8b183, transparent:true}));
+  stem.position.y = 15*sc; g.add(stem);
+
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(13*sc, 14, 10),
+    new THREE.MeshBasicMaterial({color:0xf2cba0, transparent:true}));
+  cap.position.y = 34*sc; g.add(cap);
+
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(15*sc, 4.5*sc, 8, 20),
+    new THREE.MeshBasicMaterial({color:0xdca97f, transparent:true}));
+  brim.rotation.x = Math.PI/2; brim.position.y = 30*sc; g.add(brim);
+
+  scene.add(g);
+  nukes.push({g, ball, wave, stem, cap, brim, t:0, sc, radius});
+}
+
+function stepNukes(dt){
+  for (let i=nukes.length-1;i>=0;i--){
+    const n = nukes[i];
+    n.t += dt*0.42;                       // ~2.4 seconds of spectacle
+    const k = n.t;
+    // fireball punches out fast then dims
+    n.ball.scale.setScalar(1 + k*3.4);
+    n.ball.material.opacity = Math.max(0, 1 - k*1.8);
+    // shockwave rushes out to the true blast radius, so the damage is legible
+    const wr = (n.radius/(5.5*n.sc)) * Math.min(1, k*1.5);
+    n.wave.scale.setScalar(0.2 + wr);
+    n.wave.material.opacity = Math.max(0, 0.85 - k);
+    // column climbs and the cap blooms
+    const rise = Math.min(1, k*1.1);
+    n.stem.scale.set(0.35 + rise*0.9, rise, 0.35 + rise*0.9);
+    n.stem.position.y = 15*rise*n.sc;
+    n.cap.scale.setScalar(0.25 + rise*1.15);
+    n.cap.position.y = (12 + 26*rise)*n.sc;
+    n.brim.scale.setScalar(0.2 + rise*1.1);
+    n.brim.position.y = (10 + 22*rise)*n.sc;
+    const fade = Math.max(0, 1 - Math.max(0, k-0.55)*1.5);
+    n.stem.material.opacity = fade*0.9;
+    n.cap.material.opacity = fade;
+    n.brim.material.opacity = fade*0.8;
+    if (k >= 1.25){ scene.remove(n.g); nukes.splice(i,1); }
+  }
+}
+
+/* Fallout: pulverised stone and ash lifted by the blast, drifting down over
+   the following quarter minute. Two tones mixed through vertex colours — pale
+   masonry dust and dark ash — so it reads as debris rather than snow.
+   One buffer per detonation, updated in place; no per-particle objects. */
+const FALLOUT_N = 340, FALLOUT_LIFE = 16, FALLOUT_FADE = 4;
+const fallouts = [];
+
+function falloutFx(pos, radius, count){
+  const n = count || FALLOUT_N;
+  const geo = new THREE.BufferGeometry();
+  const xyz = new Float32Array(n*3);
+  const rgb = new Float32Array(n*3);
+  const vel = new Float32Array(n);      // fall speed
+  const sway = new Float32Array(n*2);   // phase, amplitude
+  const hold = new Float32Array(n);     // stays aloft in the cloud this long
+  const settled = new Uint8Array(n);
+  const dust = new THREE.Color(0xc6bfae), ash = new THREE.Color(0x4b4a46);
+  const c = new THREE.Color();
+
+  for (let i=0;i<n;i++){
+    // start spread through the column and cap, denser near the middle
+    const a = Math.random()*Math.PI*2;
+    const r = Math.sqrt(Math.random()) * radius * 0.85;
+    xyz[i*3]   = pos.x + Math.cos(a)*r;
+    xyz[i*3+1] = (10 + Math.random()*36) * (radius/36);
+    xyz[i*3+2] = pos.z + Math.sin(a)*r;
+    vel[i]  = 3.0 + Math.random()*4.5;
+    sway[i*2]   = Math.random()*Math.PI*2;
+    sway[i*2+1] = 0.6 + Math.random()*2.2;
+    hold[i] = Math.random()*2.2;                // released as the cloud blooms
+    c.copy(Math.random() < 0.45 ? ash : dust).offsetHSL(0, 0, (Math.random()-0.5)*0.12);
+    rgb[i*3] = c.r; rgb[i*3+1] = c.g; rgb[i*3+2] = c.b;
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+  const mat = new THREE.PointsMaterial({
+    size:1.1, vertexColors:true, transparent:true, opacity:0,
+    depthWrite:false, sizeAttenuation:true});
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  fallouts.push({pts, geo, mat, vel, sway, hold, settled, n, t:0});
+}
+
+function stepFallout(dt){
+  for (let i=fallouts.length-1;i>=0;i--){
+    const f = fallouts[i];
+    f.t += dt;
+    const arr = f.geo.attributes.position.array;
+    for (let j=0;j<f.n;j++){
+      if (f.settled[j]) continue;
+      if (f.t < f.hold[j]) continue;            // still riding the cloud
+      // debris gathers pace as it falls, so nothing is left hanging when the
+      // system fades out
+      const y = arr[j*3+1] - f.vel[j]*(1 + f.t*0.07)*dt;
+      if (y <= 1.4){                            // touches down and stays put
+        arr[j*3+1] = 1.4;
+        f.settled[j] = 1;
+        continue;
+      }
+      arr[j*3+1] = y;
+      // drift and tumble on the way down, plus a light prevailing wind
+      const ph = f.sway[j*2] + f.t*1.4, amp = f.sway[j*2+1];
+      arr[j*3]   += (Math.sin(ph)*amp + 1.6) * dt;
+      arr[j*3+2] += Math.cos(ph*0.8)*amp * dt;
+    }
+    f.geo.attributes.position.needsUpdate = true;
+    // fade up quickly behind the fireball, hold, then settle out of sight
+    f.mat.opacity = f.t < 1 ? f.t*0.85
+      : 0.85 * Math.max(0, Math.min(1, (FALLOUT_LIFE - f.t)/FALLOUT_FADE));
+    if (f.t >= FALLOUT_LIFE){
+      scene.remove(f.pts); f.geo.dispose(); f.mat.dispose();
+      fallouts.splice(i,1);
+    }
+  }
+}
+
+/* Blowing sand for the storm level. One recycled buffer that wraps around a
+   box over the play area, so the field never runs out and costs nothing to
+   maintain. Enabled by theme.sandstorm. */
+const SAND_N = 1400;
+let sandField = null, sandCfg = null;
+function buildSand(){
+  const geo = new THREE.BufferGeometry();
+  const xyz = new Float32Array(SAND_N*3);
+  for (let i=0;i<SAND_N;i++){
+    xyz[i*3]   = -150 + Math.random()*300;
+    xyz[i*3+1] = 0.5 + Math.random()*46;
+    xyz[i*3+2] = -210 + Math.random()*250;
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
+  const m = new THREE.PointsMaterial({color:0xd9c091, size:0.9, transparent:true,
+    opacity:0.55, depthWrite:false, sizeAttenuation:true});
+  sandField = new THREE.Points(geo, m);
+  sandField.visible = false;
+  sandField.frustumCulled = false;
+  scene.add(sandField);
+}
+function stepSand(dt, now){
+  if (!sandField) return;
+  sandField.visible = !!sandCfg;
+  if (!sandCfg) return;
+  const a = sandField.geometry.attributes.position.array;
+  const drift = sandCfg.speed * dt;
+  for (let i=0;i<SAND_N;i++){
+    a[i*3]   += drift + Math.sin(now/700 + i)*0.05;
+    a[i*3+2] += drift*0.25;
+    a[i*3+1] += Math.sin(now/500 + i*0.7)*0.03;
+    if (a[i*3] > 150) a[i*3] -= 300;          // wrap rather than respawn
+    if (a[i*3+2] > 40) a[i*3+2] -= 250;
+  }
+  sandField.geometry.attributes.position.needsUpdate = true;
+}
+
+const bursts = [];
+function burst(pos, colour, size){
+  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(size,0),
+    new THREE.MeshBasicMaterial({color:colour, wireframe:true, transparent:true}));
+  b.position.copy(pos); scene.add(b);
+  bursts.push({mesh:b, t:0});
+}
+
+// a structure is a Group of parts, so damage tinting walks the tree
+function tintTarget(t, hex){
+  t.traverse(o=>{
+    if (o.userData && o.userData.noTint) return;   // keep lights glowing
+    if (o.isMesh && o.material && o.material.color) o.material.color.setHex(hex);
+  });
+}
+// unlit material, so it reads as light rather than lit stone
+function glowMat(){
+  return new THREE.MeshBasicMaterial({color:theme.glow});
+}
+function glowMesh(geo){
+  const m = new THREE.Mesh(geo, glowMat());
+  m.userData.noTint = true;
+  return m;
+}
+// groups are anchored at their base; meshes (rocks) at their centre
+function targetCentre(t){
+  const c = t.position.clone();
+  if (t.userData.kind === "structure") c.y += t.userData.base * 0.5 * t.scale.y;
+  return c;
+}
+
+function damage(t, at, amount, quiet){
+  t.userData.hp -= (amount || 1);
+  const f = t.userData.hp / t.userData.maxHp;
+  if (t.userData.hp <= 0){
+    t.userData.alive = false;
+    if (!quiet) Sound.crumble();
+    burst(targetCentre(t), 0xe0a53f, t.userData.base*0.8);
+    // bigger structures pay out more than rocks
+    const isRock = t.userData.kind === "rock";
+    let n = isRock ? rint(T.pilesRock[0], T.pilesRock[1])
+                   : rint(T.pilesStructure[0], T.pilesStructure[1]);
+    // tougher buildings pay out more: every hit above the base three adds a pile
+    if (!isRock) n += Math.max(0, t.userData.maxHp - 3);
+    const value = isRock ? T.rockPileValue : T.goldPerPile;
+    for (let i=0;i<n;i++){
+      const c = targetCentre(t);
+      spawnGold(new THREE.Vector3(
+        c.x + (Math.random()-0.5)*4,
+        c.y + 2,
+        c.z + (Math.random()-0.5)*4), value);
+    }
+    (t.parent || scene).remove(t);   // targets live in levelGroup, not scene
+  } else {
+    tintTarget(t, f > 0.5 ? COL_MID : COL_LOW);
+    t.scale.set(1, clamp(f + 0.25, 0.35, 1), 1);
+    // structures are base-anchored so they settle in place; rocks are centred
+    if (t.userData.kind === "rock") t.position.y = t.userData.base*0.7*t.scale.y + 0.9;
+    t.updateMatrixWorld(true);
+    t.userData.box.setFromObject(t);
+    if (!quiet) Sound.crack();
+    burst(at, 0xf2ead9, 2.2);
+  }
+}
+
+// TNT: everything inside the radius takes a hit, including your own convoy
+function explode(pos, exclude){
+  const r = up("blast");
+  if (r <= 0) return;
+  burst(pos, 0xff9a4d, r*0.75);
+  Sound.crumble();
+  shake = Math.max(shake, 0.8);
+  for (const t of targets.slice()){
+    if (!t.userData.alive || t === exclude) continue;
+    if (targetCentre(t).distanceTo(pos) <= r + t.userData.base*0.35) damage(t, targetCentre(t));
+  }
+  for (const v of vehicles.slice()){
+    if (v.mesh.position.distanceTo(pos) <= r) wreck(v, v.mesh.position.clone());
+  }
+}
+
+/* Detonation. Everything inside NUKE_RADIUS takes NUKE_DAMAGE at once, which
+   is enough to flatten the toughest roofed structure in the game outright. */
+function detonate(pos, kind){
+  const W = WARHEAD[kind] || WARHEAD.atomic;
+
+  if (kind === "sub") Sound.nukeSub(); else Sound.nuke();
+  flash(W.flash);
+  blastLight.position.set(pos.x, pos.y + 22, pos.z);
+  blastLight.distance = T.blastRange * W.light;
+  blastT = 1;                              // starts the light curve in frame()
+  blastBoost = theme.blastBoost * W.light;
+  shake = Math.max(shake, W.shake);
+  nukeFx(pos, W.radius);
+  falloutFx(pos, W.radius, W.fallout);
+
+  for (const t of targets.slice()){
+    if (!t.userData.alive) continue;
+    if (targetCentre(t).distanceTo(pos) <= W.radius + t.userData.base*0.4){
+      damage(t, targetCentre(t), W.damage, true);
+    }
+  }
+  for (const v of vehicles.slice()){
+    if (v.mesh.position.distanceTo(pos) <= W.radius) wreck(v, v.mesh.position.clone());
+  }
+
+  // only the triple carries secondaries
+  if (W.splits) splitWarheads(pos);
+}
+
+/* Three secondaries launched on an even spread of bearings at a steep angle,
+   so they lob clear of the first crater and come down around its rim. At 46
+   units/s and 58 degrees they travel roughly 60m out before landing. */
+function splitWarheads(pos){
+  Sound.split();
+  const base = Math.random()*Math.PI*2;
+  for (let i=0;i<SPLIT_COUNT;i++){
+    const a = base + i*(Math.PI*2/SPLIT_COUNT);
+    // vary the launch angle per warhead: identical elevations means identical
+    // flight times, and three craters appearing on the same frame looks stamped
+    const el = (SPLIT_ELEVATION + (Math.random()*18 - 9))*DEG;
+    const spread = 0.85 + Math.random()*0.3;
+    const m = makeNuke(true);
+    m.scale.setScalar(0.6);
+    m.position.set(pos.x, Math.max(pos.y, 4) + 2, pos.z);
+    m.userData.vel = new THREE.Vector3(
+      Math.cos(a)*Math.cos(el)*SPLIT_SPEED*spread,
+      Math.sin(el)*SPLIT_SPEED,
+      Math.sin(a)*Math.cos(el)*SPLIT_SPEED*spread);
+    m.userData.rocket = true;
+    m.userData.nuke = "sub";
+    m.userData.armTimer = 0.25;                   // ignore the ground as it leaves
+    scene.add(m);
+    missiles.push(m);
+  }
+}
+
+const _p = new THREE.Vector3();
+function stepMissile(m, dt){
+  const v = m.userData.vel, SUB = 4, sdt = dt/SUB;
+  // a freshly split warhead is still inside the crater; don't let it re-trigger
+  if (m.userData.armTimer > 0){
+    m.userData.armTimer -= dt;
+    v.y -= T.gravity*dt;
+    m.position.addScaledVector(v, dt);
+    return true;
+  }
+  for (let s=0;s<SUB;s++){
+    v.y -= T.gravity*sdt;
+    m.position.addScaledVector(v, sdt);
+
+    // your own convoy is not immune
+    for (const veh of vehicles){
+      const p = veh.mesh.position;
+      if (Math.abs(m.position.x-p.x) < 4.5 &&
+          Math.abs(m.position.z-p.z) < 7 &&
+          m.position.y < p.y + 7){
+        const at = m.position.clone();
+        if (m.userData.nuke){ detonate(at, m.userData.nuke); return false; }
+        wreck(veh, at);
+        explode(at, null);
+        return false;
+      }
+    }
+    for (const t of targets){
+      if (!t.userData.alive) continue;
+      const b = t.userData.box;
+      if (m.position.x > b.min.x-1 && m.position.x < b.max.x+1 &&
+          m.position.y > b.min.y-1 && m.position.y < b.max.y+1 &&
+          m.position.z > b.min.z-1 && m.position.z < b.max.z+1){
+        const at = m.position.clone();
+        if (m.userData.nuke){ detonate(at, m.userData.nuke); return false; }
+        damage(t, at);
+        explode(at, t);
+        return false;
+      }
+    }
+    if (m.position.y <= 0){
+      const inWater = m.position.z < WATER_NEAR && m.position.z > WATER_FAR;
+      if (inWater) Sound.splash(); else Sound.thud();
+      burst(_p.set(m.position.x, 0.4, m.position.z),
+            inWater ? 0x9fd8de : 0xd9c39a, inWater ? 3 : 2.4);
+      const ground = new THREE.Vector3(m.position.x, 1.5, m.position.z);
+      if (m.userData.nuke){ detonate(ground, m.userData.nuke); return false; }
+      explode(ground, null);
+      return false;
+    }
+    if (m.position.z < -280 || Math.abs(m.position.x) > 240) return false;
+  }
+  return true;
+}
+
+/* =========================================================
+   HUD
+   ========================================================= */
+const el = id => document.getElementById(id);
+const fill = el("reloadFill"), label = el("reloadLabel"),
+      goldEl = el("gold"), clockEl = el("clock"), carryEl = el("carry"),
+      toastEl = el("toast");
+let toastT = 0, scoreFlash = 0;
+
+function toast(msg){ toastEl.textContent = msg; toastT = 1.6; }
+function flash(strength){
+  const f = el("flash");
+  f.style.transition = "none";
+  f.style.opacity = strength;
+  requestAnimationFrame(()=>{ f.style.transition = "opacity .9s ease-out"; f.style.opacity = 0; });
+}
+function flashScore(){ scoreFlash = 0.5; }
+function updatePanel(){
+  el("truckTxt").textContent = truckSlots;
+  el("shipTxt").textContent  = shipSlots;
+  const bits = [ROCKETS() ? "missiles" : "round shot",
+                RELOAD().toFixed(2) + "s reload", up("reach") + "m crane"];
+  if (up("blast") > 0) bits.push(up("blast") + "m blast");
+  if (up("convoy") > 0) bits.push("+" + up("convoy") + " convoy");
+  if (splitsLeft > 0) bits.push(splitsLeft + " triple");
+  if (nukesLeft > 0) bits.push(nukesLeft + " atomic");
+  if (hullSaves > 0) bits.push(hullSaves + " salvage");
+  el("kitTxt").textContent = bits.join(" · ");
+}
+
+/* =========================================================
+   LEVEL LOOP
+   ========================================================= */
+let shake = 0, last = performance.now(), tWater = 0;
+let running = false, paused = false, timeLeft = T.levelTime;
+
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  if (paused) dt = 0;      // one switch freezes the whole simulation
+
+  // --- aim + cannon ---
+  yaw = lerp(yaw, yawTarget, T.smoothing);
+  pitch = lerp(pitch, pitchTarget, T.smoothing);
+  cannonPivot.rotation.y = yaw*DEG;
+  barrelPivot.rotation.x = -pitch*DEG;
+  if (barrelPivot.userData.recoil > 0){
+    barrelPivot.userData.recoil = Math.max(0, barrelPivot.userData.recoil - dt*5);
+    barrel.position.z = -3.4 + barrelPivot.userData.recoil*1.6;
+  }
+
+  // --- camera ---
+  const y = yaw*DEG;
+  camera.position.set(
+    cannonPivot.position.x + Math.sin(y)*T.camBack,
+    cannonPivot.position.y + T.camUp + pitch*0.06,
+    cannonPivot.position.z + Math.cos(y)*T.camBack);
+  camera.rotation.set(0,0,0);
+  camera.rotateY(y);
+  camera.rotateX(-pitch*DEG*T.camPitchFollow + 0.06);
+  if (shake > 0){
+    shake = Math.max(0, shake - dt*3);
+    camera.position.x += (Math.random()-0.5)*shake;
+    camera.position.y += (Math.random()-0.5)*shake;
+  }
+
+  // --- reticle + arc ---
+  const pr = predict();
+  // island deck is 0.95 high; sitting at 0.35 buried the mark inside it
+  reticle.position.set(pr.impact.x, pr.impact.z < -100 ? 1.15 : 0.45, pr.impact.z);
+  pip.position.y = 5.4 + Math.sin(now/300)*0.35;
+  const arr = arcGeo.attributes.position.array, total = pr.path.length/3;
+  for (let i=0;i<ARC_PTS;i++){
+    const src = Math.floor(i/(ARC_PTS-1)*(total-1))*3;
+    arr[i*3]=pr.path[src]; arr[i*3+1]=pr.path[src+1]; arr[i*3+2]=pr.path[src+2];
+  }
+  arcGeo.attributes.position.needsUpdate = true;
+
+  // --- simulation ---
+  for (let i=missiles.length-1;i>=0;i--){
+    const m = missiles[i];
+    if (!stepMissile(m, dt)){ scene.remove(m); missiles.splice(i,1); continue; }
+    if (m.userData.rocket) m.lookAt(m.position.clone().add(m.userData.vel));
+  }
+  for (const g of gold) stepGold(g, dt);
+
+  if (running){
+    for (const v of vehicles.slice()) stepVehicle(v, dt);
+
+    // despatch on a timer, up to the slots still standing
+    truckTimer -= dt; shipTimer -= dt;
+    const trucksOut = vehicles.filter(v=>v.kind==="truck").length;
+    const shipsOut  = vehicles.filter(v=>v.kind==="ship").length;
+    if (truckTimer <= 0 && trucksOut < truckSlots){
+      spawnVehicle("truck"); truckTimer = T.truckDelay;
+    }
+    if (shipTimer <= 0 && shipsOut < shipSlots){
+      spawnVehicle("ship"); shipTimer = T.shipDelay;
+    }
+
+    const before = Math.ceil(timeLeft);
+    timeLeft -= dt;
+    if (Math.ceil(timeLeft) !== before && timeLeft <= 10 && timeLeft > 0) Sound.tick();
+    if (timeLeft <= 0){ timeLeft = 0; finish(); }
+  }
+
+  // hand the pooled lights to whichever vehicles are on the board
+  if (theme.vehicleLight){
+    const cfg = theme.vehicleLight;
+    for (let i=0;i<LIGHT_POOL_SIZE;i++){
+      const l = lightPool[i], v = vehicles[i];
+      if (v){
+        l.color.setHex(cfg.color);
+        l.intensity = cfg.intensity;
+        l.distance = cfg.distance;
+        l.position.set(v.mesh.position.x,
+                       v.mesh.position.y + (v.kind === "truck" ? 5 : 9),
+                       v.mesh.position.z);
+      } else l.intensity = 0;
+    }
+  } else {
+    for (const l of lightPool) l.intensity = 0;
+  }
+
+  tether.visible = tetherTimer > 0;
+  tetherTimer -= dt;
+
+  stepNukes(dt);
+  stepFallout(dt);
+  stepSand(dt, now);
+
+  /* Detonation light. A hard spike that decays over a couple of seconds, with
+     the whole sky lifted alongside it — on the dark levels the blast is the
+     only real light source, so a local point light alone leaves the far side
+     of the island black. */
+  if (blastT > 0){
+    blastT = Math.max(0, blastT - dt/T.blastDecay);
+    const k = blastT * blastT;             // fast falloff, long dim tail
+    blastLight.intensity = T.blastPeak * blastBoost * k;
+    hemi.intensity = theme.hemiI + T.blastLift * blastBoost * k;
+    sun.intensity  = theme.sunI  + T.blastLift * 0.55 * blastBoost * k;
+    if (blastT === 0){                     // hand the world back to the theme
+      blastLight.intensity = 0;
+      hemi.intensity = theme.hemiI;
+      sun.intensity  = theme.sunI;
+    }
+  }
+
+  for (let i=bursts.length-1;i>=0;i--){
+    const b = bursts[i];
+    b.t += dt*2.6;
+    b.mesh.scale.setScalar(1 + b.t*1.8);
+    b.mesh.material.opacity = Math.max(0, 1-b.t);
+    if (b.t >= 1){ scene.remove(b.mesh); bursts.splice(i,1); }
+  }
+
+  // --- reload ---
+  if (cooldown > 0){
+    cooldown = Math.max(0, cooldown - dt);
+    fill.style.transform = "scaleX("+(1-cooldown/RELOAD()).toFixed(3)+")";
+    fill.style.background = "#7e9a9d";
+    label.textContent = "reloading";
+    ring.material.opacity = 0.28;
+  } else {
+    fill.style.transform = "scaleX(1)";
+    fill.style.background = splitsLeft > 0 ? "#ff5f4d"
+      : (nukesLeft > 0 ? "#ff8a3d" : "#e0a53f");
+    label.textContent = paused ? "paused"
+      : (running ? (splitsLeft > 0 ? "TRIPLE WARHEAD LOADED — tap to fire"
+                    : (nukesLeft > 0 ? "ATOMIC ROUND LOADED — tap to fire" : "ready — tap to fire"))
+                 : "—");
+    ring.material.opacity = 0.9;
+  }
+
+  // --- water ---
+  tWater += dt;
+  const wp = waterGeo.attributes.position;
+  for (let i=0;i<wp.count;i++){
+    const x = waterBase[i*3], z = waterBase[i*3+2];
+    wp.array[i*3+1] = Math.sin(x*0.08 + tWater*1.4)*0.35 + Math.cos(z*0.12 + tWater)*0.3;
+  }
+  wp.needsUpdate = true;
+  waterGeo.computeVertexNormals();
+
+  // --- readouts ---
+  goldEl.textContent = banked;
+  if (scoreFlash > 0){
+    scoreFlash -= dt;
+    goldEl.style.transform = "scale(" + (1 + scoreFlash*0.5).toFixed(3) + ")";
+  } else goldEl.style.transform = "scale(1)";
+
+  const mm = Math.floor(timeLeft/60), ss = Math.floor(timeLeft%60);
+  clockEl.textContent = mm + ":" + String(ss).padStart(2,"0");
+  clockEl.classList.toggle("low", timeLeft <= 15);
+
+  const inTransit = vehicles.reduce((a,v)=>a+v.load, 0);
+  carryEl.textContent = inTransit > 0
+    ? inTransit + " gold in transit"
+    : (gold.length ? "convoy inbound" : "nothing in transit");
+  el("looseTxt").textContent = spilled;
+  if ((up("nuke") || up("mirv")) && running) updatePanel();
+  el("aimTxt").textContent = yaw.toFixed(0)+"° / "+pitch.toFixed(0)+"°";
+  el("inputTxt").textContent = mode === "tilt"
+    ? "tilt · " + tiltEvents + " reads · β" + lastBeta.toFixed(0) + " γ" + lastGamma.toFixed(0)
+    : (mode === "touch" ? "drag (no sensor data)" : "mouse");
+  el("rangeTxt").textContent = Math.round(Math.hypot(
+    pr.impact.x - cannonPivot.position.x, pr.impact.z - cannonPivot.position.z)) + " m";
+
+  if (toastT > 0){
+    toastT -= dt;
+    toastEl.style.opacity = Math.min(1, toastT);
+    toastEl.style.transform = "translateX(-50%) translateY(" + (-(1.6-toastT)*14) + "px)";
+  } else toastEl.style.opacity = 0;
+
+  renderer.render(scene, camera);
+}
+
+function renderShop(){
+  const shop = el("shop");
+  shop.innerHTML = "";
+  el("treasury").textContent = treasury + " gold in the vault";
+  for (const u of UPGRADES){
+    const t = tier[u.key];
+    const maxed = t >= u.costs.length;
+    const cost = maxed ? null : u.costs[t];
+    const row = document.createElement("div");
+    row.className = "up";
+    const txt = document.createElement("div");
+    txt.className = "txt";
+    txt.innerHTML = '<div class="nm">' + u.name + '</div>' +
+      '<div class="bl">' + u.blurb + '</div>' +
+      '<div class="now">now <i>' + u.fmt(u.values[t]) + '</i>' +
+      (maxed ? " · fully fitted" : " → <i>" + u.fmt(u.values[t+1]) + "</i>") + '</div>';
+    const btn = document.createElement("button");
+    const req = u.requires ? UPGRADES.find(x=>x.key===u.requires) : null;
+    const blocked = req && tier[u.requires] === 0;
+    if (blocked){
+      btn.textContent = "needs " + req.name;
+      btn.disabled = true;
+    } else if (maxed){ btn.textContent = "maxed"; btn.disabled = true; }
+    else {
+      btn.textContent = cost + " gold";
+      btn.disabled = treasury < cost;
+      btn.addEventListener("click", ()=>{
+        if (treasury < cost) return;
+        treasury -= cost;
+        tier[u.key]++;
+        Sound.bank();
+        renderShop();
+      });
+    }
+    row.appendChild(txt); row.appendChild(btn);
+    shop.appendChild(row);
+  }
+}
+
+function finish(){
+  running = false;
+  Sound.horn();
+  el("hud").classList.remove("on");
+  treasury += banked;                 // this level's takings join the vault
+  el("finalScore").textContent = banked;
+  el("endTitle").textContent = LEVELS[levelIndex].name + " — time up";
+  el("breakdown").innerHTML =
+    shots + " shots fired<br>" +
+    spilled + " gold still lying on the island<br>" +
+    (lost > 0 ? lost + " gold lost to friendly fire<br>" : "") +
+    (LEVELS[levelIndex].truckSlots - truckSlots) + " trucks and " +
+    (LEVELS[levelIndex].shipSlots - shipSlots) + " ships wrecked";
+  const hasNext = levelIndex + 1 < LEVELS.length;
+  el("next").style.display = hasNext ? "block" : "none";
+  el("next").textContent = hasNext ? "On to " + LEVELS[levelIndex+1].name : "";
+  el("again").textContent = hasNext ? "Replay this level" : "Run it again";
+  renderShop();
+  el("end").style.display = "flex";
+}
+
+addEventListener("resize", ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* =========================================================
+   START
+   ========================================================= */
+const startEl = el("start"), note = el("note");
+const hasOrientation = typeof DeviceOrientationEvent !== "undefined";
+const needsPermission = hasOrientation &&
+      typeof DeviceOrientationEvent.requestPermission === "function";
+const coarse = matchMedia("(pointer:coarse)").matches;
+const framed = (window.top !== window.self);
+const secure = window.isSecureContext;
+
+// Sensors need a secure context, and a cross-origin iframe gets them only if the
+// parent grants allow="gyroscope; accelerometer". Say so plainly up front.
+function envNote(){
+  if (!secure) return "Not a secure context — Android blocks motion sensors unless the page is served over HTTPS. Drag to aim instead.";
+  if (framed) return "Running inside a frame. Sensors are blocked unless the parent page allows gyroscope and accelerometer — open the file directly in Chrome for tilt.";
+  return "Hold the phone comfortably before you tap — that pose becomes your centre.";
+}
+
+if (coarse){
+  note.textContent = envNote();
+} else {
+  el("blurb").textContent = "Move the mouse to aim, click or press space to fire. Break the ruins, then let your convoy haul the gold home before the clock runs out.";
+  note.textContent = "Open this on a phone over HTTPS to aim by tilting.";
+}
+
+let tiltAttached = false;
+function attachTilt(){
+  if (tiltAttached) return;
+  tiltAttached = true;
+  addEventListener("deviceorientation", onOrient);
+  // Chrome on Android sometimes only delivers the absolute variant
+  addEventListener("deviceorientationabsolute", onOrient);
+  el("recal").classList.add("on");
+  // if nothing arrives, tell the player rather than leaving them stuck
+  setTimeout(()=>{
+    if (tiltEvents === 0){
+      toast("no tilt data — drag to aim");
+      el("recal").classList.remove("on");
+    }
+  }, 2000);
+}
+
+async function start(idx){
+  Sound.init();                       // must happen inside the tap gesture
+  loadModels();
+  if (needsPermission && !tiltAttached){
+    try {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res === "granted") attachTilt();
+      else note.textContent = "Tilt denied — drag to aim.";
+    } catch(e){ note.textContent = "Tilt unavailable here; drag to aim."; }
+  } else if (hasOrientation && coarse){
+    attachTilt();
+  }
+  startEl.style.display = "none";
+  el("end").style.display = "none";
+  el("paused").style.display = "none";
+  paused = false;
+  el("pause").textContent = "Pause";
+  el("hud").classList.add("on");
+  buildLevel(idx);
+  running = true;
+  last = performance.now();
+}
+
+// level picker on the start screen, so either layout can be tested directly
+LEVELS.forEach((L, i)=>{
+  const b = document.createElement("button");
+  b.textContent = (i+1) + ". " + L.name;
+  b.className = i === 0 ? "" : "ghost";
+  b.addEventListener("click", ()=>start(i));
+  el("levelPick").appendChild(b);
+});
+
+el("next").addEventListener("click", ()=>start(Math.min(levelIndex+1, LEVELS.length-1)));
+el("again").addEventListener("click", ()=>start(levelIndex));
+function setPaused(on){
+  if (!running) return;
+  paused = on;
+  const p = el("paused");
+  if (on){
+    el("pausedLevel").textContent = LEVELS[levelIndex].name;
+    const inTransit = vehicles.reduce((a,v)=>a+v.load, 0);
+    el("pausedStat").innerHTML =
+      banked + " banked · " + inTransit + " in transit · " + spilled + " still loose<br>" +
+      Math.ceil(timeLeft) + " seconds left";
+    p.style.display = "flex";
+  } else {
+    p.style.display = "none";
+    last = performance.now();          // don't hand the loop a huge dt on resume
+  }
+  el("pause").textContent = on ? "Resume" : "Pause";
+}
+
+function toMenu(){
+  running = false; paused = false;
+  el("paused").style.display = "none";
+  el("end").style.display = "none";
+  el("hud").classList.remove("on");
+  el("pause").textContent = "Pause";
+  startEl.style.display = "flex";
+}
+
+el("pause").addEventListener("click", ()=>setPaused(!paused));
+el("resume").addEventListener("click", ()=>setPaused(false));
+el("restart").addEventListener("click", ()=>{ setPaused(false); start(levelIndex); });
+el("quit").addEventListener("click", toMenu);
+el("pick").addEventListener("click", toMenu);
+addEventListener("keydown", e=>{
+  if (e.key === "Escape" && running) setPaused(!paused);
+});
+
+el("recal").addEventListener("click", ()=>{ beta0 = null; gamma0 = null; });
+el("mute").addEventListener("click", ()=>{
+  const m = Sound.toggle();
+  el("mute").textContent = m ? "Sound off" : "Sound on";
+});
+
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
