@@ -1,7 +1,9 @@
 # Dungeon Knight
 
-A top-down action game. You are a knight in a crypt, and you win by defeating
-every enemy. It runs in the browser on phones (touch) and desktop (keyboard and mouse).
+A top-down action game. You are a knight in a crypt, and you win each level by defeating
+every enemy. There are three levels: The Crypt (7 rooms), The Catacombs (12) and The Deep
+Vault (15, with two mechas). All are playable from the level select. Winning a level and
+choosing "Next level" carries your lives, armor, keys and enchantments into the next one. It runs in the browser on phones (touch) and desktop (keyboard and mouse).
 TypeScript, Phaser 3 (Arcade physics) and Vite. All art and sound are generated in code.
 
 ## Controls
@@ -29,7 +31,7 @@ npm run build      # builds, then copies the result to ../ (the folder the site 
 Commit the rebuilt `../index.html` and `../assets/` after changing the source:
 the site deploys the committed build. CI warns if it looks stale.
 
-Open `index.html?play` to skip the menu. When debugging, `window.__dungeonKnight` is the Phaser game.
+Open `index.html?play` (or `?play=catacombs`, `?play=vault`) to skip the menu. When debugging, `window.__dungeonKnight` is the Phaser game.
 
 ## Layout
 

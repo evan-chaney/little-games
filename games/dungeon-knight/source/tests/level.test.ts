@@ -1,84 +1,111 @@
 import { describe, expect, it } from 'vitest';
 import '../src/content/data';
-import { levels } from '../src/content/levels';
+import { LEVEL_ORDER, levels, nextLevelId } from '../src/content/levels';
 import { enemies, items, tiles } from '../src/core/registries';
-import { groupAdjacent, parseLevel, roomAt, tileAt } from '../src/level/LevelLoader';
+import { groupAdjacent, parseLevel, tileAt } from '../src/level/LevelLoader';
+import type { ParsedLevel } from '../src/level/types';
 
-const level = parseLevel(levels.get('crypt'), 16);
-const count = (kind: string, param?: [string, unknown]) =>
-  level.spawns.filter((s) => s.kind === kind && (!param || s.params[param[0]] === param[1])).length;
-
-describe('The Crypt', () => {
-  it('has 5-7 rooms on a 5x3 grid', () => {
-    expect(level.slotCols).toBe(5);
-    expect(level.slotRows).toBe(3);
-    expect(level.rooms.length).toBeGreaterThanOrEqual(5);
-    expect(level.rooms.length).toBeLessThanOrEqual(7);
+describe('level order', () => {
+  it('has three levels and links each to the next', () => {
+    expect(LEVEL_ORDER).toEqual(['crypt', 'catacombs', 'vault']);
+    expect(nextLevelId('crypt')).toBe('catacombs');
+    expect(nextLevelId('catacombs')).toBe('vault');
+    expect(nextLevelId('vault')).toBeNull();
   });
 
-  it('has the GDD roster and pickups', () => {
-    expect(count('player')).toBe(1);
-    expect(count('enemy', ['enemy', 'zombie'])).toBe(6);
-    expect(count('enemy', ['enemy', 'spider'])).toBe(4);
-    expect(count('enemy', ['enemy', 'mecha'])).toBe(1);
-    expect(count('key')).toBe(5);
-    expect(count('chest')).toBe(5);
-  });
-
-  it('references only registered content', () => {
-    for (const t of level.tiles) expect(tiles.has(t)).toBe(true);
-    for (const s of level.spawns) {
-      if (s.kind === 'enemy') expect(enemies.has(s.params.enemy as string)).toBe(true);
-      if (s.kind === 'chest') expect(items.has(s.params.contains as string)).toBe(true);
-    }
-  });
-
-  it('every door tile connects two rooms (groups span a room boundary)', () => {
-    const groups = groupAdjacent(level.spawns.filter((s) => s.kind === 'door'));
-    expect(groups.length).toBe(6);
-    for (const g of groups) {
-      const roomsInGroup = new Set(g.map((s) => s.roomIndex));
-      expect(roomsInGroup.size).toBe(2);
-    }
-  });
-
-  it('door tiles are walkable floor, torches sit on walls', () => {
-    for (const s of level.spawns) {
-      const t = tileAt(level, s.col, s.row);
-      if (s.kind === 'torch') expect(t).toBe('wall');
-      else expect(t).toBe('floor');
-    }
-  });
-
-  it('every torch hangs on a wall face (floor directly below it)', () => {
-    for (const s of level.spawns.filter((sp) => sp.kind === 'torch')) {
-      expect(tileAt(level, s.col, s.row + 1), `torch at ${s.col},${s.row}`).toBe('floor');
-    }
-  });
-
-  it('the mecha is in the final (east-most) room', () => {
-    const mecha = level.spawns.find((s) => s.params.enemy === 'mecha')!;
-    const room = level.rooms[mecha.roomIndex];
-    expect(room.slotCol).toBe(4);
-    expect(roomAt(level, mecha.x, mecha.y)).toBe(mecha.roomIndex);
-  });
-
-  it('every room is reachable from the start through doors', () => {
-    const groups = groupAdjacent(level.spawns.filter((s) => s.kind === 'door'));
-    const edges = groups.map((g) => [...new Set(g.map((s) => s.roomIndex))]);
-    const start = level.spawns.find((s) => s.kind === 'player')!.roomIndex;
-    const seen = new Set([start]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const [a, b] of edges) {
-        if (seen.has(a) !== seen.has(b)) {
-          seen.add(a);
-          seen.add(b);
-          grew = true;
-        }
-      }
-    }
-    expect(seen.size).toBe(level.rooms.length);
+  it('each level is larger than the one before', () => {
+    const sizes = LEVEL_ORDER.map((id) => parseLevel(levels.get(id), 16).rooms.length);
+    expect(sizes[1]).toBeGreaterThan(sizes[0]);
+    expect(sizes[2]).toBeGreaterThan(sizes[1]);
   });
 });
+
+/** Floor tiles a player can walk on (chests are solid props). */
+function walkable(level: ParsedLevel): Set<string> {
+  const chests = new Set(level.spawns.filter((s) => s.kind === 'chest').map((s) => `${s.col},${s.row}`));
+  const player = level.spawns.find((s) => s.kind === 'player')!;
+  const seen = new Set<string>([`${player.col},${player.row}`]);
+  const stack = [[player.col, player.row]];
+  while (stack.length) {
+    const [c, r] = stack.pop()!;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${c + dc},${r + dr}`;
+      if (seen.has(k) || chests.has(k) || tileAt(level, c + dc, r + dr) !== 'floor') continue;
+      seen.add(k);
+      stack.push([c + dc, r + dr]);
+    }
+  }
+  return seen;
+}
+
+for (const id of LEVEL_ORDER) {
+  const def = levels.get(id);
+  const level = parseLevel(def, 16);
+
+  describe(`level: ${def.name}`, () => {
+    it('has the expected roster and pickups', () => {
+      const counts: Record<string, number> = {};
+      for (const s of level.spawns) {
+        const key = s.kind === 'enemy' ? `enemy:${String(s.params.enemy)}` : s.kind;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      for (const [key, n] of Object.entries(def.expected ?? {})) expect(counts[key] ?? 0, key).toBe(n);
+    });
+
+    it('references only registered content', () => {
+      for (const t of level.tiles) expect(tiles.has(t)).toBe(true);
+      for (const s of level.spawns) {
+        if (s.kind === 'enemy') expect(enemies.has(s.params.enemy as string)).toBe(true);
+        if (s.kind === 'chest') expect(items.has(s.params.contains as string)).toBe(true);
+      }
+    });
+
+    it('every door connects exactly two rooms (no doors into walls or void)', () => {
+      const groups = groupAdjacent(level.spawns.filter((s) => s.kind === 'door'));
+      expect(groups.length).toBeGreaterThanOrEqual(level.rooms.length - 1);
+      for (const g of groups) {
+        expect(new Set(g.map((s) => s.roomIndex)).size, `door at ${g[0].col},${g[0].row}`).toBe(2);
+        expect(g.length).toBe(4);
+      }
+    });
+
+    it('every torch hangs on a wall face (floor directly below it)', () => {
+      for (const s of level.spawns.filter((sp) => sp.kind === 'torch')) {
+        expect(tileAt(level, s.col, s.row), `torch at ${s.col},${s.row}`).toBe('wall');
+        expect(tileAt(level, s.col, s.row + 1), `torch at ${s.col},${s.row}`).toBe('floor');
+      }
+    });
+
+    it('every enemy, key and chest can be reached on foot from the start', () => {
+      const reach = walkable(level);
+      for (const s of level.spawns) {
+        const at = `${s.kind} at ${s.col},${s.row}`;
+        if (s.kind === 'enemy' || s.kind === 'key' || s.kind === 'door') {
+          expect(reach.has(`${s.col},${s.row}`), at).toBe(true);
+        }
+        if (s.kind === 'chest') {
+          const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => reach.has(`${s.col + dc},${s.row + dr}`));
+          expect(n, at).toBe(true);
+        }
+      }
+    });
+
+    it('big enemies have room to stand and patrol', () => {
+      for (const s of level.spawns.filter((sp) => sp.kind === 'enemy')) {
+        const size = enemies.get(s.params.enemy as string).size;
+        const tw = size[0] / 16;
+        const th = size[1] / 16;
+        const path = (s.params.waypoints as [number, number][] | undefined) ?? [[0, 0]];
+        for (const [oc, or] of path) {
+          for (let dc = 0; dc < tw; dc++) {
+            for (let dr = 0; dr < th; dr++) {
+              const c = s.col + oc + dc;
+              const r = s.row + or + dr;
+              expect(tileAt(level, c, r), `${String(s.params.enemy)} footprint ${c},${r}`).toBe('floor');
+            }
+          }
+        }
+      }
+    });
+  });
+}

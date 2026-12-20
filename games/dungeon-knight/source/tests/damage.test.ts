@@ -140,6 +140,15 @@ describe('resolveAttack: shield', () => {
     expect(bomb).toEqual([{ type: 'blocked' }]);
   });
 
+  it('Reflect II reflects twice the damage', () => {
+    const one = addEnchantment(createInitialPlayerState(), 'shield', 'reflect');
+    const two = addEnchantment(one, 'shield', 'reflect');
+    const dmg = (s: PlayerState) =>
+      resolveAttack(s, makeAttack('zombieHit', front), shieldRight).events.find((e) => e.type === 'reflected');
+    expect(dmg(one)).toMatchObject({ damage: 1 });
+    expect(dmg(two)).toMatchObject({ damage: 2 });
+  });
+
   it('a lowered shield does not block', () => {
     const { newState } = resolveAttack(createInitialPlayerState(), makeAttack('zombieHit', front), facingRight);
     expect(newState.armorCharges).toBe(2);

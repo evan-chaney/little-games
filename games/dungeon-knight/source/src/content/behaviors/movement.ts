@@ -99,12 +99,16 @@ behaviors.register({
     const raw = (enemy.spawnParams.waypoints ?? params.waypoints ?? [[0, 0]]) as [number, number][];
     const pts = raw.map(([c, r]) => ({ x: enemy.spawnPoint.x + c * 16, y: enemy.spawnPoint.y + r * 16 }));
     let i = 0;
+    let giveUpAt = -1;
     return {
-      update(e) {
+      update(e, world) {
         const target = pts[i];
         const d = distance(e, target);
-        if (d < 2) {
+        // Move on when the waypoint is reached, or if a wall keeps it out of reach.
+        if (giveUpAt < 0) giveUpAt = world.timeMs + (d / Math.max(1, e.speedNow())) * 2000 + 1000;
+        if (d < 2 || world.timeMs > giveUpAt) {
           i = (i + 1) % pts.length;
+          giveUpAt = -1;
           return;
         }
         const s = e.speedNow();
