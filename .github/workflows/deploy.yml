@@ -1,0 +1,90 @@
+name: Test and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test game sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Every game whose source lives in games/<id>/source with a package.json
+      # gets its tests and typecheck run. Prebuilt-only games are skipped.
+      - name: Test each game
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for pkg in games/*/source/package.json; do
+            dir="$(dirname "$pkg")"
+            echo "::group::$dir"
+            (cd "$dir" && npm ci && npm test && npm run --if-present typecheck)
+            echo "::endgroup::"
+          done
+
+      # The site serves the committed builds. Warn (don't fail) if a game's
+      # committed build looks out of date with its source.
+      - name: Check committed builds are up to date
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          for pkg in games/*/source/package.json; do
+            dir="$(dirname "$pkg")"
+            game="$(dirname "$dir")"
+            (cd "$dir" && npm run build >/dev/null) || { echo "::warning::Build failed in $dir"; continue; }
+            if ! git diff --quiet -- "$game/index.html" "$game/assets" || [ -n "$(git ls-files --others --exclude-standard -- "$game/assets")" ]; then
+              echo "::warning title=Stale build::$game was not rebuilt after its source changed. Run 'npm run build' in $dir and commit the result."
+            fi
+          done
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Publish the selection page and every game's prebuilt files,
+      # leaving out game source folders and repo metadata.
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r site games _site/
+          rm -rf _site/games/*/source
+          touch _site/.nojekyll
+          find _site | sort
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

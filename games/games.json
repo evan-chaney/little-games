@@ -1,0 +1,12 @@
+{
+  "games": [
+    {
+      "id": "dungeon-knight",
+      "title": "Dungeon Knight",
+      "description": "Sword, shield and a crypt full of zombies, spiders and one bomb-dropping mecha. Defeat every enemy to win.",
+      "path": "games/dungeon-knight/",
+      "thumbnail": "games/dungeon-knight/thumbnail.png",
+      "tags": ["action", "touch", "keyboard"]
+    }
+  ]
+}
