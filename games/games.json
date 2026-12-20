@@ -6,7 +6,102 @@
       "description": "Sword, shield and a crypt full of zombies, spiders and one bomb-dropping mecha. Three levels to clear.",
       "path": "games/dungeon-knight/",
       "thumbnail": "games/dungeon-knight/thumbnail.png",
-      "tags": ["action", "touch", "keyboard"]
+      "tags": [
+        "action",
+        "touch",
+        "keyboard"
+      ]
+    },
+    {
+      "id": "minerush",
+      "title": "MineRush",
+      "description": "Dig deep, collect ore and survive the depths. Chase each level's points goal.",
+      "path": "games/minerush/",
+      "thumbnail": "games/minerush/thumbnail.png",
+      "tags": [
+        "mining",
+        "touch"
+      ]
+    },
+    {
+      "id": "pinbot-defense",
+      "title": "PinBot Defense",
+      "description": "Tower defense with robots that shoot pins. Pick a map and hold off the enemy waves.",
+      "path": "games/pinbot-defense/",
+      "thumbnail": "games/pinbot-defense/thumbnail.png",
+      "tags": [
+        "tower-defense",
+        "touch"
+      ]
+    },
+    {
+      "id": "volcano-siege",
+      "title": "Volcano Siege",
+      "description": "A volcano erupts on a city. Defend it with walls and channels, or upgrade the volcano and crack the vaults. Two five-level campaigns.",
+      "path": "games/volcano-siege/",
+      "thumbnail": "games/volcano-siege/thumbnail.png",
+      "tags": [
+        "strategy",
+        "touch"
+      ]
+    },
+    {
+      "id": "split",
+      "title": "Split",
+      "description": "Drag line pieces onto the board and split it into the number of colors each level asks for.",
+      "path": "games/split/",
+      "thumbnail": "games/split/thumbnail.png",
+      "tags": [
+        "puzzle",
+        "touch"
+      ]
+    },
+    {
+      "id": "volcano-lab",
+      "title": "Volcano Lab",
+      "description": "A cutaway volcano toy: pick a preset, tune the sliders and trigger an eruption.",
+      "path": "games/volcano-lab/",
+      "thumbnail": "games/volcano-lab/thumbnail.png",
+      "tags": [
+        "toy",
+        "simulation",
+        "touch"
+      ]
+    },
+    {
+      "id": "woojibis-lab",
+      "title": "Woojibi's Lab",
+      "description": "Tap ingredients, pick a heat setting and combine them. A prototype with reactions, transformations and synthesized audio.",
+      "path": "games/woojibis-lab/",
+      "thumbnail": "games/woojibis-lab/thumbnail.png",
+      "tags": [
+        "prototype",
+        "puzzle"
+      ]
+    },
+    {
+      "id": "elevator-rush",
+      "title": "Elevator Rush",
+      "description": "Send elevator cars to the right floors before anyone loses patience. Landscape, five waves.",
+      "path": "games/elevator-rush/",
+      "thumbnail": "games/elevator-rush/thumbnail.png",
+      "tags": [
+        "strategy",
+        "touch",
+        "keyboard"
+      ]
+    },
+    {
+      "id": "ancient-shores",
+      "title": "Ancient Shores",
+      "description": "Aim, tap to fire and break the ruins before the clock runs out so your convoy can haul the gold home. 3D prototype.",
+      "path": "games/ancient-shores/",
+      "thumbnail": "games/ancient-shores/thumbnail.png",
+      "tags": [
+        "3d",
+        "prototype",
+        "touch"
+      ]
     }
   ]
 }

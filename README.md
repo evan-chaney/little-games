@@ -62,3 +62,11 @@ then publishes the site to GitHub Pages. In the repo settings, set
 
 - **Dungeon Knight**: a top-down action game for touch and keyboard.
   See [`games/dungeon-knight/source/README.md`](games/dungeon-knight/source/README.md).
+- **MineRush**: browser mining game (single `index.html`), imported from its own repo with history.
+- **PinBot Defense**: tower defense with robots that shoot pins (single file, fonts self-hosted). See [`games/pinbot-defense/README.md`](games/pinbot-defense/README.md).
+- **Volcano Siege**: phone-first isometric volcano strategy game. Design doc: [`games/volcano-siege/docs/GDD.md`](games/volcano-siege/docs/GDD.md).
+- **Split**: drag-and-drop puzzle.
+- **Volcano Lab**: volcano cutaway toy.
+- **Woojibi's Lab**: combine-and-react prototype.
+- **Elevator Rush**: elevator dispatch game (landscape; keys 1-4, S for speed).
+- **Ancient Shores**: 3D prototype (stage 2); three.js r128 is vendored in `games/ancient-shores/vendor/`.
