@@ -34,8 +34,9 @@ enchantments.register({
   slot: 'shield',
   maxLevel: 2,
   color: 0x6fb8ff,
-  onBlock: (attack) =>
+  // Level I reflects 1 damage, level II reflects 2.
+  onBlock: (attack, level) =>
     attack.reflectable
-      ? [{ type: 'reflected', damage: TUNING.enchant.reflectDamage, knockback: TUNING.enchant.reflectKnockback }]
+      ? [{ type: 'reflected', damage: TUNING.enchant.reflectDamage * level, knockback: TUNING.enchant.reflectKnockback }]
       : [],
 });

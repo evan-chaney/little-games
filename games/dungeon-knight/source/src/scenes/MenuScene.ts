@@ -3,7 +3,6 @@ import { ensureTexture, safePlay } from '../art';
 import { knightFrame } from '../art/knight';
 import { sfx } from '../audio/sfx';
 import { TUNING } from '../config/tuning';
-import { DEFAULT_LEVEL_ID } from '../content/levels';
 import { loadSettings, saveSettings } from '../core/settings';
 import { pixelButton, pixelText } from '../ui/text';
 
@@ -49,9 +48,9 @@ export class MenuScene extends Phaser.Scene {
     const start = () => {
       sfx.unlock();
       sfx.play('click');
-      this.scene.start('Game', { levelId: DEFAULT_LEVEL_ID });
+      this.scene.start('LevelSelect');
     };
-    pixelButton(this, width / 2, 108, 'Start', start);
+    pixelButton(this, width / 2, 108, 'Play', start);
     const cam = pixelButton(this, width / 2, 124, cameraLabel(), () => {
       saveSettings({ cameraMode: loadSettings().cameraMode === 'rooms' ? 'open' : 'rooms' });
       cam.setLabel(cameraLabel());

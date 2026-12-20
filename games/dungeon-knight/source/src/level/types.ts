@@ -23,6 +23,11 @@ export interface LevelDef {
   legend: Record<string, LegendEntry>;
   /** Tile used for empty room slots. */
   voidTile: string;
+  /**
+   * Expected spawn counts, checked by tests. Keys are a spawn kind, or
+   * "enemy:<id>" for a specific enemy.
+   */
+  expected?: Record<string, number>;
   meta?: Record<string, unknown>;
 }
 

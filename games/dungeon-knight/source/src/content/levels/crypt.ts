@@ -19,7 +19,7 @@ const START = [
 // The alcove (top right) needs a short detour through the gap in its wall.
 // prettier-ignore
 const WEST_HALL = [
-  '###T######T#####',
+  '###T####T####T##',
   '#.........#3...#',
   '#..Z......#....#',
   '#.........##.###',
@@ -114,5 +114,5 @@ export const CRYPT: LevelDef = {
     [START, WEST_HALL, CENTER, EAST_HALL, MECHA_HALL],
     [null, null, SOUTH_OSSUARY, null, null],
   ],
-  meta: { startMessage: 'Defeat every enemy!' },
+  expected: { 'enemy:zombie': 6, 'enemy:spider': 4, 'enemy:mecha': 1, key: 5, chest: 5, player: 1 },
 };

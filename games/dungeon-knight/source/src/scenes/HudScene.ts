@@ -85,7 +85,7 @@ export class HudScene extends Phaser.Scene {
 
     this.refresh(this.gameScene.knight.playerState);
     this.enemyText.setText(String(this.gameScene.enemiesRemaining));
-    this.showBanner(`${this.gameScene.level.name}: defeat every enemy!`, 0xf2f0e6);
+    this.showBanner(`${this.gameScene.levelTitle}: defeat every enemy!`, 0xf2f0e6);
     this.showHints(this.isTouchDevice());
 
     const kb = this.input.keyboard;
@@ -195,7 +195,7 @@ export class HudScene extends Phaser.Scene {
     const resume = pixelButton(this, width / 2, 62, 'Resume', () => this.closePause());
     const restart = pixelButton(this, width / 2, 78, 'Restart', () => {
       this.closePause(false);
-      this.gameScene.scene.restart({ levelId: this.gameScene.levelId });
+      this.gameScene.scene.restart({ levelId: this.gameScene.levelId, playerState: this.gameScene.entryState });
     });
     cam = pixelButton(this, width / 2, 94, `Camera: ${settings() === 'rooms' ? 'Rooms' : 'Open map'}`, () => {
       const mode = settings() === 'rooms' ? 'open' : 'rooms';
