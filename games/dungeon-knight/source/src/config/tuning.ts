@@ -76,6 +76,51 @@ export const TUNING = {
     bayOpenMs: 500,
     maxBombs: 3,
   },
+  skeleton: {
+    hp: 2,
+    speed: 30,
+    aggroRange: 150,
+    /** Keeps between these distances from the player while aiming. */
+    minRange: 44,
+    maxRange: 96,
+    drawMs: 650,
+    cooldownMs: 1700,
+    arrowSpeed: 120,
+  },
+  blackSkeleton: {
+    hp: 3,
+    speed: 28,
+    aggroRange: 150,
+    minRange: 52,
+    maxRange: 104,
+    drawMs: 800,
+    cooldownMs: 2400,
+    arrowSpeed: 100,
+  },
+  arrow: {
+    hitRadius: 6,
+    /** Arrows vanish after this distance even if nothing stops them. */
+    range: 260,
+  },
+  wither: {
+    durationMs: 6000,
+    intervalMs: 2000,
+    lifeDamage: 1,
+  },
+  serpent: {
+    hp: 16,
+    /** Body segments behind the head. */
+    length: 11,
+    /** ms per tile at full health and when nearly dead (it speeds up). */
+    stepMsSlow: 300,
+    stepMsFast: 190,
+    /** Steps spent chasing straight at the player before circling to coil. */
+    chaseSteps: 6,
+    coilSteps: 10,
+    /** Radius (tiles) of the coil around the player. */
+    coilRadius: 2.5,
+    segmentRadius: 7,
+  },
   bomb: {
     speed: 20,
     fuseMs: 6000,

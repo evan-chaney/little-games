@@ -2,6 +2,16 @@ import type { AttackProps, Vec2 } from './types';
 import type { Enemy } from '../entities/Enemy';
 import type { EventBus } from './events';
 
+export interface ArrowSpec {
+  x: number;
+  y: number;
+  angle: number;
+  speed: number;
+  attackId: string;
+  shooter: Enemy;
+  flaming: boolean;
+}
+
 /** What behaviours and entities may ask of the game (implemented by GameScene). */
 export interface World {
   readonly bus: EventBus;
@@ -10,6 +20,12 @@ export interface World {
   attackPlayer(attack: AttackProps, attacker: Enemy | null): void;
   spawnBomb(x: number, y: number, roomIndex: number): void;
   countBombs(roomIndex: number): number;
+  /** Fires an arrow; `attackId` names the attack it delivers on hit. */
+  spawnArrow(spec: ArrowSpec): void;
+  /** True if the tile under this world position is walkable floor. */
+  isFloorAt(x: number, y: number): boolean;
+  /** Pushes the player out of a solid circle (the serpent's body), staying inside `bounds`. */
+  blockPlayer(center: Vec2, radius: number, bounds: { left: number; right: number; top: number; bottom: number }): void;
   random(): number;
 }
 

@@ -2,12 +2,13 @@ import { createRegistry } from '../../core/registry';
 import type { LevelDef } from '../../level/types';
 import { CATACOMBS } from './catacombs';
 import { CRYPT } from './crypt';
+import { LAIR } from './lair';
 import { VAULT } from './vault';
 
 export const levels = createRegistry<LevelDef>('level');
 
 /** Play order. Every level can be started from the level select. */
-export const LEVEL_ORDER: string[] = [CRYPT, CATACOMBS, VAULT].map((l) => levels.register(l).id);
+export const LEVEL_ORDER: string[] = [CRYPT, CATACOMBS, VAULT, LAIR].map((l) => levels.register(l).id);
 
 export const DEFAULT_LEVEL_ID = LEVEL_ORDER[0];
 

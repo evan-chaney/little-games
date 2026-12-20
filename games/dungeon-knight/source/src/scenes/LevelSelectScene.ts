@@ -28,7 +28,7 @@ export class LevelSelectScene extends Phaser.Scene {
       const def = levels.get(id);
       const parsed = parseLevel(def, TUNING.tileSize);
       const foes = parsed.spawns.filter((s) => s.kind === 'enemy').length;
-      const y = 52 + i * 28;
+      const y = 46 + i * 25;
       pixelButton(this, width / 2, y, `${i + 1}. ${def.name}`, () => start(id), 140);
       pixelText(this, width / 2, y + 11, `${parsed.rooms.length} rooms  ${foes} enemies`, { color: 0x7b8494 });
       this.input.keyboard?.once(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'][i] ?? 'ZERO'}`, () => start(id));

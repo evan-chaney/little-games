@@ -47,7 +47,9 @@ export const attacks = createRegistry<AttackTemplate>('attack');
 export function makeAttack(id: string, source: { x: number; y: number }): AttackProps {
   const { id: _id, ...rest } = attacks.get(id);
   void _id;
-  return { ...rest, tags: [...rest.tags], source: { x: source.x, y: source.y } };
+  const a: AttackProps = { ...rest, tags: [...rest.tags], source: { x: source.x, y: source.y } };
+  if (rest.applies) a.applies = structuredClone(rest.applies);
+  return a;
 }
 
 /* ---------- Enemies ---------- */
@@ -81,6 +83,8 @@ export interface EnemyDef {
   solid?: boolean;
   /** Radius used for sword / fuse hit tests. */
   hitRadius: number;
+  /** Bosses get the named health bar at the top of the screen. */
+  boss?: boolean;
 }
 
 export const enemies = createRegistry<EnemyDef>('enemy');

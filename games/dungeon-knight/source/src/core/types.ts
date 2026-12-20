@@ -23,6 +23,8 @@ export interface AttackProps {
   reflectable: boolean;
   /** Categories for future resistances: 'melee', 'explosion', 'fire', ... */
   tags: string[];
+  /** Status effect applied when the attack lands (not blocked or ignored). */
+  applies?: StatusEffect;
 }
 
 /** An attack without a position yet; content defines these. */
@@ -33,6 +35,13 @@ export interface StatusEffect {
   remainingMs: number;
   modifiers?: {
     speedMul?: number;
+  };
+  /** Damage over time: `lifeDamage` lives every `intervalMs` (ignores armor). */
+  damage?: {
+    lifeDamage: number;
+    intervalMs: number;
+    /** Time the effect has been running. */
+    elapsedMs: number;
   };
 }
 

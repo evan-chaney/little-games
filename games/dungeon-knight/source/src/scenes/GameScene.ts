@@ -8,7 +8,8 @@ import { EventBus } from '../core/events';
 import { enemies as enemyDefs, items, makeAttack, tiles as tileDefs } from '../core/registries';
 import { loadSettings, type CameraMode } from '../core/settings';
 import type { AttackProps, PlayerState, Vec2 } from '../core/types';
-import type { World } from '../core/world';
+import type { ArrowSpec, World } from '../core/world';
+import { Arrow } from '../entities/Arrow';
 import { Bomb } from '../entities/Bomb';
 import { Enemy } from '../entities/Enemy';
 import { Fuse } from '../entities/Fuse';
@@ -19,7 +20,7 @@ import { KeyboardControls } from '../input/KeyboardControls';
 import { TouchControls } from '../input/TouchControls';
 import { groupAdjacent, parseLevel, roomAt, tileAt } from '../level/LevelLoader';
 import type { ParsedLevel, Spawn } from '../level/types';
-import { resolveAttack } from '../logic/damage';
+import { applyDirectLifeLoss, resolveAttack, type DamageEvent } from '../logic/damage';
 import { swordDamage } from '../logic/enchantments';
 import { distance, inArc } from '../logic/geometry';
 import { edgeIndicator, showEnemyIndicators } from '../logic/indicator';
@@ -46,6 +47,7 @@ export class GameScene extends Phaser.Scene implements World {
   enemies: Enemy[] = [];
   bombs: Bomb[] = [];
   fuses: Fuse[] = [];
+  arrows: Arrow[] = [];
   doors: Door[] = [];
   timeMs = 0;
   cameraMode: CameraMode = 'rooms';
@@ -76,6 +78,7 @@ export class GameScene extends Phaser.Scene implements World {
     this.enemies = [];
     this.bombs = [];
     this.fuses = [];
+    this.arrows = [];
     this.doors = [];
     this.timeMs = 0;
     this.finished = false;
@@ -289,6 +292,7 @@ export class GameScene extends Phaser.Scene implements World {
     this.timeMs += dt;
 
     if (this.knight.tick(input, dt, this.timeMs)) this.bus.emit('swordSwing', {});
+    this.applyEffectDamage();
     this.syncPlayerView();
 
     const room = this.playerView.roomIndex;
@@ -309,6 +313,7 @@ export class GameScene extends Phaser.Scene implements World {
     if (this.knight.swordActive) this.resolveSwordHits();
     this.updateBombs(dt);
     this.updateFuses(dt);
+    this.updateArrows(dt);
     this.removeDeadEnemies();
   }
 
@@ -349,7 +354,23 @@ export class GameScene extends Phaser.Scene implements World {
       if (hits(e.center(), e.def.hitRadius)) {
         k.swingHits.add(e);
         e.takeDamage(swordDamage(k.playerState), pc, TUNING.sword.knockback, this);
+        continue;
       }
+      // Armoured body parts (the serpent's coils): the blade clangs off.
+      const part = e.armoredParts.find((p) => hits(p, TUNING.serpent.segmentRadius));
+      if (part) {
+        k.swingHits.add(e);
+        e.flash(this.timeMs);
+        this.bus.emit('blocked', { at: part });
+        this.fx('spark', part.x, part.y, 0xffffff);
+      }
+    }
+    // The sword knocks arrows out of the air.
+    for (const a of this.arrows) {
+      if (a.done || !hits(a, 5)) continue;
+      a.done = true;
+      this.bus.emit('blocked', { at: { x: a.x, y: a.y } });
+      this.fx('spark', a.x, a.y, a.flaming ? 0xf59a2b : 0xffffff, 0.7);
     }
     if (!TUNING.rules.swordDefusesBombs) return;
     for (const b of this.bombs) {
@@ -370,6 +391,24 @@ export class GameScene extends Phaser.Scene implements World {
       shieldUp: k.shieldUp,
     });
     k.playerState = newState;
+    this.handleDamageEvents(events, attack.source, attacker, true);
+  }
+
+  /** Wither and other damage-over-time effects. */
+  private applyEffectDamage(): void {
+    const k = this.knight;
+    const amount = k.pendingEffectDamage;
+    k.pendingEffectDamage = 0;
+    if (amount <= 0 || !k.alive || this.finished) return;
+    const { newState, events } = applyDirectLifeLoss(k.playerState, amount);
+    k.playerState = newState;
+    this.bus.emit('witherTick', { at: k.center() });
+    this.fx('poof', k.x, k.y - 4, 0x6a4a8a, 0.8);
+    this.handleDamageEvents(events, k.center(), null, false);
+  }
+
+  private handleDamageEvents(events: DamageEvent[], source: Vec2, attacker: Enemy | null, knockback: boolean): void {
+    const k = this.knight;
     let lifeLost = 0;
     let armorLost = 0;
     let died = false;
@@ -399,9 +438,11 @@ export class GameScene extends Phaser.Scene implements World {
       }
     }
     if (lifeLost || armorLost) {
-      this.bus.emit('playerDamaged', { lifeLost, armorLost, source: attack.source });
-      k.knockback(attack.source, this.timeMs);
-      this.cameras.main.shake(90, 0.008);
+      this.bus.emit('playerDamaged', { lifeLost, armorLost, source });
+      if (knockback) {
+        k.knockback(source, this.timeMs);
+        this.cameras.main.shake(90, 0.008);
+      }
     }
     this.emitState();
     if (died) this.onPlayerDied();
@@ -420,6 +461,62 @@ export class GameScene extends Phaser.Scene implements World {
 
   random(): number {
     return Math.random();
+  }
+
+  /* -------------------------------------------------------------- arrows */
+
+  spawnArrow(spec: ArrowSpec): void {
+    const room = spec.shooter.roomIndex;
+    this.arrows.push(new Arrow(this, spec.x, spec.y, spec.angle, spec.speed, spec.attackId, spec.shooter, room, spec.flaming));
+    this.bus.emit('arrowFired', { at: { x: spec.x, y: spec.y } });
+  }
+
+  isFloorAt(x: number, y: number): boolean {
+    const id = tileAt(this.level, Math.floor(x / T), Math.floor(y / T));
+    return id !== undefined && !tileDefs.get(id).solid;
+  }
+
+  blockPlayer(center: Vec2, radius: number, bounds: { left: number; right: number; top: number; bottom: number }): void {
+    const k = this.knight;
+    if (!k.alive) return;
+    const min = radius + 5;
+    const dx = k.x - center.x;
+    const dy = k.y - center.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= min) return;
+    const a = d < 0.01 ? this.random() * Math.PI * 2 : Math.atan2(dy, dx);
+    // Never shove the knight into a wall or out through the room's doors.
+    const nx = Phaser.Math.Clamp(center.x + Math.cos(a) * min, bounds.left + 6, bounds.right - 6);
+    const ny = Phaser.Math.Clamp(center.y + Math.sin(a) * min, bounds.top + 4, bounds.bottom - 8);
+    if (!this.isFloorAt(nx, ny + 4)) return;
+    k.setPosition(nx, ny);
+    (k.body as Phaser.Physics.Arcade.Body).updateFromGameObject();
+  }
+
+  private updateArrows(dt: number): void {
+    const k = this.knight;
+    for (const a of this.arrows) {
+      if (a.done) continue;
+      if (!this.activeRooms.has(a.roomIndex)) {
+        a.done = true;
+        continue;
+      }
+      a.step(dt);
+      const tip = a.tip();
+      if (!this.isFloorAt(tip.x, tip.y)) {
+        a.done = true;
+        this.fx('spark', tip.x, tip.y, a.flaming ? 0xf59a2b : 0xb6bfcc, 0.5);
+        continue;
+      }
+      if (k.alive && distance(tip, k.center()) <= TUNING.arrow.hitRadius) {
+        a.done = true;
+        this.attackPlayer(makeAttack(a.attackId, { x: a.x, y: a.y }), a.shooter.dead ? null : a.shooter);
+      }
+    }
+    this.arrows = this.arrows.filter((a) => {
+      if (a.done) a.destroy();
+      return !a.done;
+    });
   }
 
   private updateBombs(dt: number): void {
@@ -596,6 +693,11 @@ export class GameScene extends Phaser.Scene implements World {
 
   get levelTitle(): string {
     return `Level ${levelNumber(this.levelId)}: ${this.level.name}`;
+  }
+
+  /** The boss in the knight's room, for the HUD's named health bar. */
+  get activeBoss(): Enemy | null {
+    return this.enemies.find((e) => e.def.boss && !e.dead && e.roomIndex === this.currentRoom) ?? null;
   }
 
   get enemiesRemaining(): number {

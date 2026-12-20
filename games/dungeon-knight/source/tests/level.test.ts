@@ -6,17 +6,17 @@ import { groupAdjacent, parseLevel, tileAt } from '../src/level/LevelLoader';
 import type { ParsedLevel } from '../src/level/types';
 
 describe('level order', () => {
-  it('has three levels and links each to the next', () => {
-    expect(LEVEL_ORDER).toEqual(['crypt', 'catacombs', 'vault']);
+  it('has four levels and links each to the next', () => {
+    expect(LEVEL_ORDER).toEqual(['crypt', 'catacombs', 'vault', 'lair']);
     expect(nextLevelId('crypt')).toBe('catacombs');
     expect(nextLevelId('catacombs')).toBe('vault');
-    expect(nextLevelId('vault')).toBeNull();
+    expect(nextLevelId('vault')).toBe('lair');
+    expect(nextLevelId('lair')).toBeNull();
   });
 
   it('each level is larger than the one before', () => {
     const sizes = LEVEL_ORDER.map((id) => parseLevel(levels.get(id), 16).rooms.length);
-    expect(sizes[1]).toBeGreaterThan(sizes[0]);
-    expect(sizes[2]).toBeGreaterThan(sizes[1]);
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1]);
   });
 });
 
@@ -86,6 +86,17 @@ for (const id of LEVEL_ORDER) {
         if (s.kind === 'chest') {
           const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => reach.has(`${s.col + dc},${s.row + dr}`));
           expect(n, at).toBe(true);
+        }
+      }
+    });
+
+    it('bosses fight in an open room (no walls for the serpent to get stuck on)', () => {
+      for (const s of level.spawns.filter((sp) => sp.kind === 'enemy' && enemies.get(sp.params.enemy as string).boss)) {
+        const r = level.rooms[s.roomIndex];
+        for (let c = r.x / 16 + 1; c < (r.x + r.w) / 16 - 1; c++) {
+          for (let row = r.y / 16 + 1; row < (r.y + r.h) / 16 - 1; row++) {
+            expect(tileAt(level, c, row), `boss room tile ${c},${row}`).toBe('floor');
+          }
         }
       }
     });

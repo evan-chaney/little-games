@@ -45,6 +45,11 @@ export function createAnimations(scene: Phaser.Scene): void {
   make('spider_lunge', 'spider', [2], 1, 0);
   make('mecha_walk', 'mecha', [0, 1], 3);
   make('mecha_drop', 'mecha', [2], 1, 0);
+  make('skeleton_walk', 'skeleton', [0, 1], 4);
+  make('skeleton_draw', 'skeleton', [2], 1, 0);
+  make('black_skeleton_walk', 'black_skeleton', [0, 1], 4);
+  make('black_skeleton_draw', 'black_skeleton', [2], 1, 0);
+  make('arrow_fire_burn', 'arrow_fire', [0, 1], 10);
   make('torch_flame', 'torch', [0, 1, 2], 8);
   make('door_open', 'door', [1, 2, 3, 4], 20, 0);
   make('key_spin', 'key', [0, 1, 2, 3, 2, 1], 8);

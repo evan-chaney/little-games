@@ -40,6 +40,8 @@ export function generateHud(scene: Phaser.Scene): void {
   frames(scene, 'hud_skull', 7, 7, 1, (p) =>
     p.grid(0, 0, ['.11111.', '1111111', '1.1.1.1', '1111111', '.11111.', '.1.1.1.', '.......'], { '1': PAL.white }),
   );
+  // Wither status icon 7x7: a black heart with a purple rim.
+  frames(scene, 'hud_wither', 7, 7, 1, (p) => heart(p, PAL.spider1, PAL.purple));
   // Enemy pointer 9x9, pointing right (rotated at runtime).
   frames(scene, 'hud_enemy_arrow', 9, 9, 1, (p) =>
     p.grid(0, 0, [

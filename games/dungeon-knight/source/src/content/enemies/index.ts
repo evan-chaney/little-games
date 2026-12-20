@@ -1,3 +1,5 @@
 import './zombie';
 import './spider';
 import './mecha';
+import './skeleton';
+import './serpent';
