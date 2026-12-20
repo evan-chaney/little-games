@@ -142,11 +142,24 @@ Doors accept the same `requires` field.
 ## Add a level
 
 Levels are data (`LevelDef` in `src/level/types.ts`). A level is a grid of room slots,
-where each room is `roomRows` strings of `roomCols` glyphs, and a legend that maps each
-glyph to a tile id and an optional spawn.
+where each room is one screen (16x10 tiles), and a legend that maps each glyph to a tile id
+and an optional spawn. Build rooms with `room()` from `src/content/levels/roomBuilder.ts`:
+you write only the 14x8 interior, and the builder adds walls, doors (`N`, `E`, `S`, `W` at
+the same spots in every room, so neighbours always line up) and top-wall torches.
 
 ```ts
-// src/content/levels/catacombs.ts
+// src/content/levels/catacombs.ts (excerpt)
+const B = room('WE', [3, 12], [   // doors west + east, torches above columns 3 and 12
+  '..............',
+  '.....####.....',
+  '..Z..####.....',
+  '..............',
+  '..............',
+  '.....####..S..',
+  '..K..####.....',
+  '..............',
+]);
+
 export const CATACOMBS: LevelDef = {
   id: 'catacombs',
   name: 'The Catacombs',
@@ -155,22 +168,28 @@ export const CATACOMBS: LevelDef = {
   voidTile: 'void',
   legend: STANDARD_LEGEND,
   rooms: [
-    [ROOM_A, ROOM_B],
-    [null,   ROOM_C],
+    [null, A, B, C, null, null],
+    [START, D, null, E, F, null],
+    [null, G, H, I, J, FINAL],
   ],
+  // Checked by tests/level.test.ts.
+  expected: { 'enemy:zombie': 10, 'enemy:spider': 7, 'enemy:mecha': 1, key: 8, chest: 7, player: 1 },
 };
 ```
 
-Register it in `src/content/levels/index.ts` (`levels.register(CATACOMBS)`) and start it with
-`scene.start('Game', { levelId: 'catacombs' })`. A level-select screen only needs to list
-`levels.all()`.
+Then add it to the list in `src/content/levels/index.ts`. `LEVEL_ORDER` sets the play order:
+the level select shows every level in that order, and "Next level" on the Victory screen
+follows it, carrying the knight's lives, armor, keys and enchantments over. Starting a level
+from the level select gives a fresh knight. Open `index.html?play=<levelId>` to jump straight in.
 
-Rules:
-- Two rooms connect through `D` tiles placed on both sides of their shared wall, at the
-  same position. Adjacent door tiles are grouped into one door, and all of them open together.
+Rules (all checked automatically for every level in `tests/level.test.ts`):
+- Two neighbouring rooms connect only when both have a door on their shared side.
 - Exactly one `P` (player start).
-- `tests/level.test.ts` checks rows and columns, glyphs, door pairing and reachability.
-  Copy its checks for a new level.
+- Torches must have floor directly below them.
+- Every enemy, key and chest must be reachable on foot from the start.
+- Big enemies (the mecha is 3x3 tiles) need floor under their whole footprint along their
+  patrol. `M` patrols an 8x4 box and `N` patrols 8 tiles side to side; add a new glyph for a
+  different path.
 
 ---
 

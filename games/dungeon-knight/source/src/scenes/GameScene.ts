@@ -3,11 +3,11 @@ import { ensureTexture, safePlay } from '../art';
 import { FLOOR_VARIANTS, SOLID_TILE_INDICES, TILE } from '../art/tiles';
 import { wireAudio } from '../audio/wireAudio';
 import { TUNING } from '../config/tuning';
-import { DEFAULT_LEVEL_ID, levels } from '../content/levels';
+import { DEFAULT_LEVEL_ID, levelNumber, levels } from '../content/levels';
 import { EventBus } from '../core/events';
 import { enemies as enemyDefs, items, makeAttack, tiles as tileDefs } from '../core/registries';
 import { loadSettings, type CameraMode } from '../core/settings';
-import type { AttackProps, Vec2 } from '../core/types';
+import type { AttackProps, PlayerState, Vec2 } from '../core/types';
 import type { World } from '../core/world';
 import { Bomb } from '../entities/Bomb';
 import { Enemy } from '../entities/Enemy';
@@ -28,6 +28,8 @@ import type { HudScene } from './HudScene';
 
 export interface GameSceneData {
   levelId?: string;
+  /** Stats and items carried in from the previous level (omit for a fresh knight). */
+  playerState?: PlayerState;
 }
 
 const T = TUNING.tileSize;
@@ -36,6 +38,8 @@ export class GameScene extends Phaser.Scene implements World {
   bus!: EventBus;
   level!: ParsedLevel;
   levelId = DEFAULT_LEVEL_ID;
+  /** The state the knight entered this level with (used by Retry / Restart). */
+  entryState?: PlayerState;
   knight!: Player;
   touch!: TouchControls;
   enemies: Enemy[] = [];
@@ -66,6 +70,7 @@ export class GameScene extends Phaser.Scene implements World {
 
   init(data: GameSceneData): void {
     this.levelId = data?.levelId && levels.has(data.levelId) ? data.levelId : DEFAULT_LEVEL_ID;
+    this.entryState = data?.playerState ? { ...data.playerState, statusEffects: [] } : undefined;
     this.enemies = [];
     this.bombs = [];
     this.fuses = [];
@@ -140,7 +145,7 @@ export class GameScene extends Phaser.Scene implements World {
   private spawnEntities(): void {
     const byKind = (k: string) => this.level.spawns.filter((s) => s.kind === k);
     const playerSpawn = byKind('player')[0] ?? this.level.spawns[0];
-    this.knight = new Player(this, playerSpawn.x, playerSpawn.y, createInitialPlayerState());
+    this.knight = new Player(this, playerSpawn.x, playerSpawn.y, this.entryState ?? createInitialPlayerState());
     this.physics.add.collider(this.knight, this.wallLayer);
 
     for (const s of byKind('torch')) createTorch(this, s);
@@ -535,7 +540,10 @@ export class GameScene extends Phaser.Scene implements World {
     if (isLevelCleared(this.enemies.length) && !this.finished) {
       this.finished = true;
       this.bus.emit('levelCleared', { levelId: this.levelId, timeMs: this.timeMs });
-      this.time.delayedCall(1400, () => this.scene.start('Victory', { levelId: this.levelId, timeMs: this.timeMs }));
+      const playerState = { ...this.knight.playerState, statusEffects: [] };
+      this.time.delayedCall(1400, () =>
+        this.scene.start('Victory', { levelId: this.levelId, timeMs: this.timeMs, playerState }),
+      );
     }
   }
 
@@ -545,13 +553,19 @@ export class GameScene extends Phaser.Scene implements World {
     this.fx('poof', this.knight.x, this.knight.y, 0xd8283c, 1.5);
     this.knight.die();
     this.bus.emit('playerDied', {});
-    this.time.delayedCall(TUNING.ui.deathDelayMs, () => this.scene.start('GameOver', { levelId: this.levelId }));
+    this.time.delayedCall(TUNING.ui.deathDelayMs, () =>
+      this.scene.start('GameOver', { levelId: this.levelId, playerState: this.entryState }),
+    );
   }
 
   /* ------------------------------------------------------------- helpers */
 
   emitState(): void {
     this.bus.emit('playerStateChanged', { state: this.knight.playerState });
+  }
+
+  get levelTitle(): string {
+    return `Level ${levelNumber(this.levelId)}: ${this.level.name}`;
   }
 
   get enemiesRemaining(): number {

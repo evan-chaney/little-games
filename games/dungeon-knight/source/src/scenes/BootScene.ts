@@ -10,7 +10,9 @@ export class BootScene extends Phaser.Scene {
     this.input.addPointer(3); // multi-touch: joystick + two shield fingers
     generateAllTextures(this);
     createAnimations(this);
+    // ?play skips the menu; ?play=vault picks a level.
     const params = new URLSearchParams(window.location.search);
-    this.scene.start(params.has('play') ? 'Game' : 'Menu');
+    if (params.has('play')) this.scene.start('Game', { levelId: params.get('play') || undefined });
+    else this.scene.start('Menu');
   }
 }

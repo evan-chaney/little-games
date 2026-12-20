@@ -16,8 +16,13 @@ export const STANDARD_LEGEND: Record<string, LegendEntry> = {
     spawn: {
       kind: 'enemy',
       // Patrol waypoints are tile offsets from the spawn tile.
-      params: { enemy: 'mecha', waypoints: [[0, 0], [8, 0], [8, 5], [0, 5]] },
+      params: { enemy: 'mecha', waypoints: [[0, 0], [8, 0], [8, 4], [0, 4]] },
     },
+  },
+  // A second mecha glyph with a side-to-side patrol (for levels with two).
+  N: {
+    tile: 'floor',
+    spawn: { kind: 'enemy', params: { enemy: 'mecha', waypoints: [[0, 0], [8, 0]] } },
   },
   // Chests: fixed contents per glyph; `requires` is the key type consumed.
   '1': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'heart', requires: 'gold' } } },

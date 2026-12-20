@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameOverScene, VictoryScene } from './scenes/EndScenes';
 import { GameScene } from './scenes/GameScene';
 import { HudScene } from './scenes/HudScene';
+import { LevelSelectScene } from './scenes/LevelSelectScene';
 import { MenuScene } from './scenes/MenuScene';
 
 installAudioUnlock();
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, MenuScene, GameScene, HudScene, GameOverScene, VictoryScene],
+  scene: [BootScene, MenuScene, LevelSelectScene, GameScene, HudScene, GameOverScene, VictoryScene],
 });
 
 // Handy for debugging in the console.
