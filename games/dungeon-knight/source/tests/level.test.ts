@@ -50,6 +50,12 @@ describe('The Crypt', () => {
     }
   });
 
+  it('every torch hangs on a wall face (floor directly below it)', () => {
+    for (const s of level.spawns.filter((sp) => sp.kind === 'torch')) {
+      expect(tileAt(level, s.col, s.row + 1), `torch at ${s.col},${s.row}`).toBe('floor');
+    }
+  });
+
   it('the mecha is in the final (east-most) room', () => {
     const mecha = level.spawns.find((s) => s.params.enemy === 'mecha')!;
     const room = level.rooms[mecha.roomIndex];

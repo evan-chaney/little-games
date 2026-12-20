@@ -19,7 +19,7 @@ const START = [
 // The alcove (top right) needs a short detour through the gap in its wall.
 // prettier-ignore
 const WEST_HALL = [
-  '###T######T#####',
+  '###T####T####T##',
   '#.........#3...#',
   '#..Z......#....#',
   '#.........##.###',
