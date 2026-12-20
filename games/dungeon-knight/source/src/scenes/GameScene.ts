@@ -22,6 +22,7 @@ import type { ParsedLevel, Spawn } from '../level/types';
 import { resolveAttack } from '../logic/damage';
 import { swordDamage } from '../logic/enchantments';
 import { distance, inArc } from '../logic/geometry';
+import { edgeIndicator, showEnemyIndicators } from '../logic/indicator';
 import { addKey, createInitialPlayerState, useKey } from '../logic/player';
 import { isLevelCleared } from '../logic/winCondition';
 import type { HudScene } from './HudScene';
@@ -56,6 +57,7 @@ export class GameScene extends Phaser.Scene implements World {
   private roomRects: Phaser.Geom.Rectangle[] = [];
   private interiorRects: Phaser.Geom.Rectangle[] = [];
   private enemyGroup!: Phaser.Physics.Arcade.Group;
+  private enemyArrows: Phaser.GameObjects.Image[] = [];
   private wallLayer!: Phaser.Tilemaps.TilemapLayer;
   private cleanup: (() => void)[] = [];
   private readonly playerView = { x: 0, y: 0, roomIndex: -1, alive: true };
@@ -100,6 +102,12 @@ export class GameScene extends Phaser.Scene implements World {
     cam.setRoundPixels(true);
     cam.setBackgroundColor('#0b0b12');
     this.add.image(0, 0, ensureTexture(this, 'vignette', 256, 160)).setOrigin(0).setScrollFactor(0).setDepth(9000);
+    this.enemyArrows = [];
+    for (let i = 0; i < TUNING.ui.indicatorMaxEnemies; i++) {
+      this.enemyArrows.push(
+        this.add.image(0, 0, ensureTexture(this, 'hud_enemy_arrow', 9, 9)).setScrollFactor(0).setDepth(9100).setVisible(false),
+      );
+    }
     this.currentRoom = roomAt(this.level, this.knight.x, this.knight.y);
     this.setCameraMode(loadSettings().cameraMode);
 
@@ -262,6 +270,7 @@ export class GameScene extends Phaser.Scene implements World {
   override update(_time: number, delta: number): void {
     const dt = Math.min(delta, 50);
     const input = this.inputMgr.update();
+    this.updateEnemyArrows();
     if (input.pausePressed && !this.finished) {
       (this.scene.get('Hud') as HudScene | null)?.openPause();
       return;
@@ -294,6 +303,20 @@ export class GameScene extends Phaser.Scene implements World {
     this.updateBombs(dt);
     this.updateFuses(dt);
     this.removeDeadEnemies();
+  }
+
+  /** Red edge arrows toward each off-screen enemy once only a few remain. */
+  private updateEnemyArrows(): void {
+    const alive = this.enemies.filter((e) => !e.dead);
+    const show = !this.finished && showEnemyIndicators(alive.length, TUNING.ui.indicatorMaxEnemies);
+    const view = this.cameras.main.worldView;
+    const alpha = 0.7 + 0.3 * Math.sin(this.time.now / 150);
+    this.enemyArrows.forEach((arrow, i) => {
+      const e = show ? alive[i] : undefined;
+      const at = e && edgeIndicator(view, e.center(), TUNING.ui.indicatorInset);
+      arrow.setVisible(!!at);
+      if (at) arrow.setPosition(Math.round(at.x), Math.round(at.y)).setRotation(at.angle).setAlpha(alpha);
+    });
   }
 
   private syncPlayerView(): void {

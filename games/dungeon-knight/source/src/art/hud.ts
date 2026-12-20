@@ -40,6 +40,20 @@ export function generateHud(scene: Phaser.Scene): void {
   frames(scene, 'hud_skull', 7, 7, 1, (p) =>
     p.grid(0, 0, ['.11111.', '1111111', '1.1.1.1', '1111111', '.11111.', '.1.1.1.', '.......'], { '1': PAL.white }),
   );
+  // Enemy pointer 9x9, pointing right (rotated at runtime).
+  frames(scene, 'hud_enemy_arrow', 9, 9, 1, (p) =>
+    p.grid(0, 0, [
+      '..11.....',
+      '..121....',
+      '1112221..',
+      '122222221',
+      '122222221',
+      '1112221..',
+      '..121....',
+      '..11.....',
+      '.........',
+    ], { '1': PAL.red0, '2': PAL.red1 }),
+  );
   // Buttons 12x12: pause, sound on, sound off.
   frames(scene, 'hud_buttons', 12, 12, 3, (p, f) => {
     p.rect(0, 0, 12, 12, PAL.stone1);

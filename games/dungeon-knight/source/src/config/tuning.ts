@@ -123,6 +123,10 @@ export const TUNING = {
   ui: {
     popupMs: 1700,
     deathDelayMs: 900,
+    /** Red edge arrows point at enemies once this many or fewer remain. */
+    indicatorMaxEnemies: 3,
+    /** Distance of the arrows from the view edge, in pixels. */
+    indicatorInset: 6,
   },
 } as const;
 
