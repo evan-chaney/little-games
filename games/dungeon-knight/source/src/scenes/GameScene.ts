@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ensureTexture, safePlay } from '../art';
-import { FLOOR_VARIANTS, SOLID_TILE_INDICES, TILE } from '../art/tiles';
+import { EDGE, FLOOR_VARIANTS, SOLID_TILE_INDICES, TILE } from '../art/tiles';
 import { wireAudio } from '../audio/wireAudio';
 import { TUNING } from '../config/tuning';
 import { DEFAULT_LEVEL_ID, levelNumber, levels } from '../content/levels';
@@ -137,13 +137,20 @@ export class GameScene extends Phaser.Scene implements World {
       for (let c = 0; c < cols; c++) {
         const id = tileAt(this.level, c, r)!;
         if (id === 'void') row.push(TILE.void);
-        else if (tileDefs.get(id).solid) row.push(solidAt(c, r + 1) ? TILE.wallTop : TILE.wallFace);
+        else if (tileDefs.get(id).solid) {
+          if (!solidAt(c, r + 1)) row.push(TILE.wallFace);
+          else {
+            const mask =
+              (solidAt(c, r - 1) ? 0 : EDGE.north) | (solidAt(c + 1, r) ? 0 : EDGE.east) | (solidAt(c - 1, r) ? 0 : EDGE.west);
+            row.push(mask ? TILE.wallTopEdges + mask : TILE.wallTop);
+          }
+        }
         else row.push(((c * 7 + r * 13 + ((c * r) % 5)) % FLOOR_VARIANTS) as number);
       }
       data.push(row);
     }
     const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
-    ensureTexture(this, 'tiles', 16 * 7, 16, '#262c3b');
+    ensureTexture(this, 'tiles', 16 * (TILE.wallTopEdges + 8), 16, '#262c3b');
     const tileset = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0)!;
     this.wallLayer = map.createLayer(0, tileset, 0, 0)!;
     this.wallLayer.setCollision(SOLID_TILE_INDICES);
