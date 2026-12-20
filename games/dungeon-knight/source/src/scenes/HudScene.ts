@@ -5,6 +5,7 @@ import { TUNING } from '../config/tuning';
 import { saveSettings } from '../core/settings';
 import type { PlayerState } from '../core/types';
 import { enchantmentLevel } from '../logic/enchantments';
+import { WITHER, hasEffect } from '../logic/statusEffects';
 import { keyCount } from '../logic/player';
 import { pixelButton, pixelText, type Button } from '../ui/text';
 import type { GameScene } from './GameScene';
@@ -17,6 +18,11 @@ export class HudScene extends Phaser.Scene {
   private keyText!: ReturnType<typeof pixelText>;
   private enemyText!: ReturnType<typeof pixelText>;
   private enchantText!: ReturnType<typeof pixelText>;
+  private witherIcon!: Phaser.GameObjects.Image;
+  private bossBar!: Phaser.GameObjects.Graphics;
+  private bossName!: ReturnType<typeof pixelText>;
+  private bossAnnounced = false;
+  private banner?: Phaser.GameObjects.Container;
   private joystick!: Phaser.GameObjects.Graphics;
   private popup?: Phaser.GameObjects.Container;
   private pauseLayer?: Phaser.GameObjects.Container;
@@ -38,6 +44,8 @@ export class HudScene extends Phaser.Scene {
     this.pauseLayer = undefined;
     this.hintLayer = undefined;
     this.touchHintShown = false;
+    this.bossAnnounced = false;
+    this.banner = undefined;
   }
 
   create(): void {
@@ -56,6 +64,13 @@ export class HudScene extends Phaser.Scene {
     this.add.image(140, 4, ensureTexture(this, 'hud_skull', 7, 7)).setOrigin(0);
     this.enemyText = pixelText(this, 149, 5, '0', { originX: 0, originY: 0 });
     this.enchantText = pixelText(this, 166, 5, '', { originX: 0, originY: 0, color: 0xb36bff });
+    this.witherIcon = this.add.image(203, 4, ensureTexture(this, 'hud_wither', 7, 7)).setOrigin(0).setVisible(false);
+
+    // Named boss health bar, just under the HUD strip.
+    this.bossBar = this.add.graphics().setDepth(50);
+    this.bossName = pixelText(this, width / 2, hudHeight + 4, '', { originX: 0.5, originY: 0, color: 0xf2f0e6 })
+      .setDepth(51)
+      .setVisible(false);
 
     this.muteBtn = this.add
       .image(width - 29, 2, ensureTexture(this, 'hud_buttons', 12, 12), sfx.muted ? 2 : 1)
@@ -80,6 +95,13 @@ export class HudScene extends Phaser.Scene {
       bus.on('chestOpened', (e) => this.showPopup(e.itemName, e.itemId)),
       bus.on('keyPicked', () => this.showPopup('Gold key', 'key')),
       bus.on('levelCleared', () => this.showBanner('All enemies defeated!', 0xffe27a)),
+      bus.on('roomEntered', () => {
+        const boss = this.gameScene.activeBoss;
+        if (boss && !this.bossAnnounced) {
+          this.bossAnnounced = true;
+          this.showBanner(`The ${boss.def.name} awakens!`, 0xd8283c);
+        }
+      }),
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.offs.forEach((off) => off()));
 
@@ -112,6 +134,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   override update(): void {
+    this.drawBossBar();
+    const effects = this.gameScene.knight?.playerState.statusEffects ?? [];
+    const withered = hasEffect(effects, WITHER);
+    this.witherIcon.setVisible(withered && Math.floor(this.time.now / 250) % 4 !== 0);
+
     // Floating joystick.
     const g = this.joystick;
     g.clear();
@@ -131,6 +158,23 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0xf2f0e6, 0.45).fillCircle(kx, ky, 7);
     }
     if (touch.used && !this.touchHintShown) this.showHints(true);
+  }
+
+  private drawBossBar(): void {
+    const g = this.bossBar;
+    g.clear();
+    const boss = this.gameScene.activeBoss;
+    this.bossName.setVisible(!!boss);
+    if (!boss) return;
+    const { width, hudHeight } = TUNING.display;
+    const w = 160;
+    const x = Math.round((width - w) / 2);
+    const y = hudHeight + 11;
+    this.bossName.setText(boss.def.name.toUpperCase());
+    g.fillStyle(0x08080c, 0.85).fillRect(x - 2, hudHeight + 2, w + 4, 15);
+    g.fillStyle(0x7a1020, 1).fillRect(x, y, w, 4);
+    g.fillStyle(0xd8283c, 1).fillRect(x, y, Math.max(0, Math.round((w * boss.hp) / boss.def.hp)), 4);
+    g.fillStyle(0xf2f0e6, 0.35).fillRect(x, y, Math.max(0, Math.round((w * boss.hp) / boss.def.hp)), 1);
   }
 
   /* ----------------------------------------------------------- overlays */
@@ -161,10 +205,23 @@ export class HudScene extends Phaser.Scene {
 
   private showBanner(text: string, color: number): void {
     const { width } = TUNING.display;
-    const t = pixelText(this, width / 2, 34, text, { color });
-    const bg = this.add.rectangle(width / 2, 34, t.width + 10, 11, 0x08080c, 0.75);
+    // One banner at a time, and below the boss bar when one is showing.
+    this.banner?.destroy();
+    const y = this.gameScene.activeBoss ? 42 : 34;
+    const t = pixelText(this, width / 2, y, text, { color });
+    const bg = this.add.rectangle(width / 2, y, t.width + 10, 11, 0x08080c, 0.75);
     const c = this.add.container(0, 0, [bg, t]).setDepth(60);
-    this.tweens.add({ targets: c, alpha: 0, delay: 2200, duration: 500, onComplete: () => c.destroy() });
+    this.banner = c;
+    this.tweens.add({
+      targets: c,
+      alpha: 0,
+      delay: 2200,
+      duration: 500,
+      onComplete: () => {
+        c.destroy();
+        if (this.banner === c) this.banner = undefined;
+      },
+    });
   }
 
   showPopup(name: string, itemId: string): void {

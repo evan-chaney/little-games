@@ -24,6 +24,10 @@ export const STANDARD_LEGEND: Record<string, LegendEntry> = {
     tile: 'floor',
     spawn: { kind: 'enemy', params: { enemy: 'mecha', waypoints: [[0, 0], [8, 0]] } },
   },
+  A: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'skeleton' } } },
+  B: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'blackSkeleton' } } },
+  // The serpent boss: its room should be open floor so it can slither around.
+  X: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'serpent' } } },
   // Chests: fixed contents per glyph; `requires` is the key type consumed.
   '1': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'heart', requires: 'gold' } } },
   '2': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'armorRepair', requires: 'gold' } } },

@@ -15,23 +15,23 @@ never calls them directly.
 1. Draw a sprite in `src/art/enemies.ts` (or a new file called from `src/art/index.ts`) and
    add its animations in `createAnimations`. If you skip this step, the enemy shows as a
    coloured rectangle rather than crashing the game.
-2. Create `src/content/enemies/skeleton.ts`:
+2. Create `src/content/enemies/ghoul.ts`:
 
    ```ts
    import { enemies } from '../../core/registries';
 
    enemies.register({
-     id: 'skeleton',
-     name: 'Skeleton',
+     id: 'ghoul',
+     name: 'Ghoul',
      hp: 3,
      speed: 35,
      size: [16, 16],
      body: [10, 8, 3, 7],
-     sprite: 'skeleton',
-     anims: { walk: 'skeleton_walk', attack: 'skeleton_attack' },
+     sprite: 'ghoul',
+     anims: { walk: 'ghoul_walk', attack: 'ghoul_attack' },
      facing: 'flip',
      hitRadius: 7,
-     attack: 'boneClub',            // id in the attacks registry (see below)
+     attack: 'ghoulClaw',            // id in the attacks registry (see below)
      behaviors: [
        'wander',
        { id: 'chase', params: { aggroRange: 100, stopDistance: 12 } },
@@ -41,10 +41,33 @@ never calls them directly.
    ```
 
 3. Import it from `src/content/enemies/index.ts`.
-4. Add a legend glyph (e.g. `X: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'skeleton' } } }`)
+4. Add a legend glyph (e.g. `G: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'ghoul' } } }`)
    in `src/content/levels/legend.ts` and place it in a level.
 
 The new enemy needs no changes to the Player, the GameScene or the damage code.
+
+### Ranged enemies
+
+The skeletons (`src/content/enemies/skeleton.ts`) combine `kite` (keep between `minRange` and
+`maxRange` of the player, strafing in between) with `shootArrow` (a telegraphed draw, then
+`world.spawnArrow(...)`). The arrow delivers the enemy's `attack`, so a new kind of archer is
+only a new attack id: `fireArrow` is `arrowShot` plus an on-hit status effect. Pass
+`flaming: true` to `shootArrow` for the burning arrow sprite. The sword knocks arrows out of
+the air, and walls and pillars stop them.
+
+### Bosses
+
+Set `boss: true` on an `EnemyDef` to get the named health bar at the top of the screen (the
+HUD shows it while the knight is in the boss's room) and an "awakens" banner on entry. The
+Giant Serpent (`src/content/enemies/serpent.ts`) is a normal enemy whose `serpent` behaviour
+owns extra body sprites. It moves with the pure grid logic in `src/logic/serpent.ts`.
+Behaviours can:
+
+- set `enemy.armoredParts` to positions the sword clangs off without doing damage;
+- call `world.blockPlayer(center, radius, bounds)` to make a part solid;
+- implement `destroy()` to clean up their own game objects.
+
+Put a boss in an open room: a level test checks that boss rooms have no inner walls.
 
 ### Add an attack
 
@@ -54,7 +77,7 @@ This is how you make an attack that goes through the shield:
 
 ```ts
 attacks.register({
-  id: 'boneClub',
+  id: 'ghoulClaw',
   lifeDamage: 1,
   armorDamage: 1,
   armorAbsorbsLife: true,
@@ -210,6 +233,13 @@ Rules (all checked automatically for every level in `tests/level.test.ts`):
 the player and enemies. Invulnerability frames use this system (`INVULNERABLE`). To add poison
 or slow, push an effect with `addEffect(...)`. `speedMultiplier()` already applies
 `modifiers.speedMul`, and other modifiers can be read in the same way.
+
+An effect with `damage: { lifeDamage, intervalMs, elapsedMs: 0 }` hurts the player over time.
+Wither (from black skeletons' flaming arrows) is 1 life every 2 s for 6 s; see
+`TUNING.wither`. These ticks come off the hearts directly. They ignore armor, the shield and
+invulnerability frames, and give no invulnerability of their own (`applyDirectLifeLoss`). An
+attack applies an effect when it lands if its template has `applies: <effect>`. A blocked or
+ignored hit applies nothing.
 
 ## Saves
 

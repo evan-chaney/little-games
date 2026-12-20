@@ -22,6 +22,8 @@ export interface GameEvents {
   bombTick: { at: Vec2 };
   bombExploded: { at: Vec2; radius: number };
   bombDefused: { at: Vec2 };
+  arrowFired: { at: Vec2 };
+  witherTick: { at: Vec2 };
   levelCleared: { levelId: string; timeMs: number };
 }
 

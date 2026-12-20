@@ -6,7 +6,8 @@ import { loadSettings, saveSettings } from '../core/settings';
  */
 export type SfxName =
   | 'swing' | 'hit' | 'clang' | 'tick' | 'explosion' | 'key' | 'chest' | 'locked'
-  | 'door' | 'hurt' | 'armor' | 'defuse' | 'enemyDie' | 'reflect' | 'victory' | 'gameover' | 'drop' | 'click';
+  | 'door' | 'hurt' | 'armor' | 'defuse' | 'enemyDie' | 'reflect' | 'victory' | 'gameover' | 'drop' | 'click'
+  | 'bow' | 'wither';
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -107,6 +108,8 @@ class Sfx {
         case 'enemyDie': this.tone('square', 400, 60, 0.25, 0.25); this.noise(0.2, 0.2, 'lowpass', 1000, 200); break;
         case 'drop': this.tone('triangle', 300, 120, 0.15, 0.3); break;
         case 'click': this.tone('square', 900, 900, 0.03, 0.12); break;
+        case 'bow': this.tone('triangle', 520, 180, 0.12, 0.25); this.noise(0.08, 0.2, 'bandpass', 1800, 900); break;
+        case 'wither': this.tone('sawtooth', 140, 70, 0.3, 0.25); this.noise(0.25, 0.2, 'lowpass', 600, 120); break;
         case 'victory':
           [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.18, 0.18, i * 0.14));
           break;

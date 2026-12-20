@@ -7,7 +7,7 @@ import type { InputState } from '../input/InputState';
 import { armorVisual } from '../logic/armor';
 import { enchantmentLevel } from '../logic/enchantments';
 import { directionToAngle, vectorToDirection } from '../logic/geometry';
-import { INVULNERABLE, hasEffect, speedMultiplier, tickEffects } from '../logic/statusEffects';
+import { INVULNERABLE, WITHER, hasEffect, speedMultiplier, tickEffectsWithDamage } from '../logic/statusEffects';
 
 /** The knight. Reads only InputState; all outcome rules live in logic/. */
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -19,6 +19,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   swingElapsed = -1;
   /** Enemies / bombs already hit by the current swing. */
   readonly swingHits = new Set<object>();
+  /** Lives lost to damage-over-time effects since the scene last collected them. */
+  pendingEffectDamage = 0;
   private walkTime = 0;
   private knockbackUntil = 0;
   private readonly sword: Phaser.GameObjects.Sprite;
@@ -62,7 +64,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** Returns true if a swing started this frame. */
   tick(input: InputState, dtMs: number, now: number): boolean {
-    this.playerState = { ...this.playerState, statusEffects: tickEffects(this.playerState.statusEffects, dtMs) };
+    const ticked = tickEffectsWithDamage(this.playerState.statusEffects, dtMs);
+    this.playerState = { ...this.playerState, statusEffects: ticked.effects };
+    if (this.alive) this.pendingEffectDamage += ticked.lifeDamage;
     const body = this.body as Phaser.Physics.Arcade.Body;
     if (!this.alive) {
       body.setVelocity(0, 0);
@@ -98,6 +102,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // Invulnerability flashing.
     const invuln = hasEffect(this.playerState.statusEffects, INVULNERABLE);
     this.setAlpha(invuln && Math.floor(now / 70) % 2 === 0 ? 0.25 : 1);
+    // Withered: the knight pulses a sickly purple.
+    if (hasEffect(this.playerState.statusEffects, WITHER)) this.setTint(Math.floor(now / 160) % 2 ? 0x9a6fc0 : 0x6a4a8a);
+    else if (this.isTinted) this.clearTint();
 
     this.setDepth(this.y + 8);
     this.updateGear(now);

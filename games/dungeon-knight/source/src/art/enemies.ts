@@ -140,7 +140,135 @@ function mecha(p: Painter, f: number): void {
   p.rect(23, 0, 2, 1, PAL.iron2); // antenna
 }
 
+interface BoneColors {
+  bone: string;
+  shade: string;
+  dark: string;
+  eye: string;
+}
+
+const BONE: BoneColors = { bone: PAL.white, shade: PAL.iron3, dark: PAL.iron2, eye: PAL.black };
+const BLACK_BONE: BoneColors = { bone: '#3a3542', shade: '#2a2630', dark: '#1a171f', eye: PAL.torch2 };
+
+/** Skeleton frames (facing right): 0-1 walk, 2 drawing the bow. */
+function skeleton(p: Painter, f: number, k: BoneColors, flaming: boolean): void {
+  const step = f === 1 ? 1 : 0;
+  const draw = f === 2;
+  p.rect(4, 14, 8, 2, 'rgba(0,0,0,0.35)');
+  // Legs.
+  p.rect(5 + step, 11, 1, 4, k.bone);
+  p.rect(9 - step, 11, 1, 4, k.bone);
+  p.rect(5 + step, 14, 2, 1, k.shade);
+  p.rect(9 - step, 14, 2, 1, k.shade);
+  // Pelvis + spine + ribs.
+  p.rect(5, 10, 5, 1, k.shade);
+  p.rect(7, 6, 1, 4, k.bone);
+  p.rect(5, 6, 5, 1, k.bone);
+  p.rect(5, 8, 5, 1, k.shade);
+  // Skull.
+  p.rect(5, 1, 6, 5, k.bone);
+  p.rect(5, 5, 5, 1, k.shade);
+  p.rect(7, 2, 2, 2, k.eye);
+  p.rect(10, 2, 1, 2, k.eye);
+  p.px(9, 4, k.dark);
+  if (k === BLACK_BONE) {
+    // Faint rim so the dark skeleton reads on dark floors.
+    p.rect(5, 1, 6, 1, '#5d566e');
+    p.px(4, 7, '#5d566e');
+  }
+  // Bow (held forward).
+  const bx = draw ? 13 : 12;
+  p.line(bx, 3, bx + 1, 5, PAL.wood2);
+  p.line(bx + 1, 6, bx + 1, 8, PAL.wood2);
+  p.line(bx + 1, 9, bx, 11, PAL.wood2);
+  const sx = draw ? 9 : bx;
+  p.line(bx, 3, sx, 7, PAL.iron3);
+  p.line(sx, 7, bx, 11, PAL.iron3);
+  // Arms.
+  p.rect(8, 7, bx - 8, 1, k.bone);
+  if (draw) {
+    p.rect(8, 7, 2, 1, k.bone);
+    // Nocked arrow.
+    p.rect(9, 7, 6, 1, PAL.wood1);
+    p.px(15, 7, flaming ? PAL.torch3 : PAL.iron3);
+    if (flaming) {
+      p.px(15, 6, PAL.torch2);
+      p.px(14, 6, PAL.torch1);
+    }
+  }
+}
+
+/** Serpent head (facing up). */
+function serpentHead(p: Painter): void {
+  p.circle(8, 9, 6, PAL.zombie0);
+  p.circle(8, 8, 5, PAL.zombie1);
+  p.rect(5, 2, 6, 4, PAL.zombie1);
+  p.rect(6, 1, 4, 1, PAL.zombie1);
+  // Scales.
+  p.px(6, 9, PAL.zombie2);
+  p.px(10, 9, PAL.zombie2);
+  p.px(8, 11, PAL.zombie2);
+  p.px(8, 7, PAL.zombie2);
+  // Eyes.
+  p.rect(4, 4, 2, 2, PAL.gold2);
+  p.rect(10, 4, 2, 2, PAL.gold2);
+  p.px(5, 4, PAL.black);
+  p.px(10, 4, PAL.black);
+  // Fangs + tongue.
+  p.px(6, 1, PAL.white);
+  p.px(9, 1, PAL.white);
+  p.px(8, 0, PAL.red1);
+  p.px(7, 0, PAL.red1);
+}
+
+/** Serpent body segment (0) and tail tip (1), facing up. */
+function serpentBody(p: Painter, f: number): void {
+  if (f === 1) {
+    p.circle(8, 7, 4, PAL.zombie0);
+    p.circle(8, 6, 3, PAL.zombie1);
+    p.rect(7, 10, 2, 4, PAL.zombie0);
+    p.px(8, 14, PAL.zombie0);
+    return;
+  }
+  p.circle(8, 8, 7, PAL.zombie0);
+  p.circle(8, 8, 6, PAL.zombie1);
+  // Gold belly stripe + scales.
+  p.rect(7, 2, 2, 12, PAL.gold1);
+  p.px(7, 5, PAL.gold0);
+  p.px(8, 8, PAL.gold0);
+  p.px(7, 11, PAL.gold0);
+  p.px(4, 7, PAL.zombie2);
+  p.px(12, 9, PAL.zombie2);
+  p.px(5, 11, PAL.zombie2);
+  p.px(11, 5, PAL.zombie2);
+}
+
+/** Arrow (pointing right): plain or flaming (2 frames). */
+function arrow(p: Painter, f: number, flaming: boolean): void {
+  p.rect(1, 2, 8, 1, PAL.wood1);
+  p.px(0, 1, PAL.white);
+  p.px(0, 3, PAL.white);
+  p.px(1, 1, PAL.iron3);
+  p.px(1, 3, PAL.iron3);
+  p.rect(9, 1, 2, 3, PAL.iron3);
+  p.px(11, 2, PAL.white);
+  if (flaming) {
+    const o = f;
+    p.rect(8, 1 - (o ? 0 : 1) + 1, 3, 1, PAL.torch1);
+    p.px(9 - o, 0, PAL.torch2);
+    p.px(10, 0 + o, PAL.torch3);
+    p.px(8 + o, 4, PAL.torch1);
+    p.px(11, 1 + o, PAL.torch2);
+  }
+}
+
 export function generateEnemies(scene: Phaser.Scene): void {
+  frames(scene, 'skeleton', 16, 16, 3, (p, f) => skeleton(p, f, BONE, false));
+  frames(scene, 'black_skeleton', 16, 16, 3, (p, f) => skeleton(p, f, BLACK_BONE, true));
+  frames(scene, 'serpent_head', 16, 16, 1, serpentHead);
+  frames(scene, 'serpent_body', 16, 16, 2, serpentBody);
+  frames(scene, 'arrow', 12, 5, 1, (p) => arrow(p, 0, false));
+  frames(scene, 'arrow_fire', 12, 5, 2, (p, f) => arrow(p, f, true));
   frames(scene, 'zombie', 16, 16, 3, zombie);
   frames(scene, 'spider', 16, 16, 3, spider);
   frames(scene, 'mecha', 48, 48, 3, mecha);

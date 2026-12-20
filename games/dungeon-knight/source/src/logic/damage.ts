@@ -71,7 +71,10 @@ export function resolveAttack(state: PlayerState, attack: AttackProps, ctx: Atta
     if (s.lives <= 0) events.push({ type: 'playerDied' });
   }
 
-  // 6. Invulnerability frames after any damaging hit.
+  // 6. On-hit status effects (e.g. wither from flaming arrows).
+  if (a.applies) s = { ...s, statusEffects: addEffect(s.statusEffects, a.applies) };
+
+  // 7. Invulnerability frames after any damaging hit.
   if (events.length > 0) {
     s = {
       ...s,
@@ -80,4 +83,18 @@ export function resolveAttack(state: PlayerState, attack: AttackProps, ctx: Atta
   }
 
   return { newState: s, events };
+}
+
+/**
+ * Lives lost straight from the heart count (damage over time such as
+ * wither). Ignores armor, the shield and invulnerability, and does not
+ * grant invulnerability frames.
+ */
+export function applyDirectLifeLoss(state: PlayerState, amount: number): AttackResult {
+  if (amount <= 0 || state.lives <= 0) return { newState: state, events: [] };
+  const lost = Math.min(amount, state.lives);
+  const lives = state.lives - lost;
+  const events: DamageEvent[] = [{ type: 'lifeLost', amount: lost, remaining: lives }];
+  if (lives <= 0) events.push({ type: 'playerDied' });
+  return { newState: { ...state, lives }, events };
 }

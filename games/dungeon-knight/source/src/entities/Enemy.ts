@@ -31,6 +31,11 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   heading = 0;
   statusEffects: StatusEffect[] = [];
   dead = false;
+  /**
+   * Extra body parts the sword can strike without hurting the enemy
+   * (the serpent's armoured body). The sword clangs off them.
+   */
+  armoredParts: Vec2[] = [];
   private behaviors: Behavior[];
   private knockbackUntil = 0;
   private flashUntil = 0;
@@ -154,7 +159,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     g.setDepth(this.footY + 1000);
   }
 
+  /** Flash white without taking damage (used by armoured parts). */
+  flash(now: number): void {
+    this.setTintFill(0xffffff);
+    this.flashUntil = now + TUNING.enemy.hitFlashMs;
+  }
+
   override destroy(fromScene?: boolean): void {
+    for (const b of this.behaviors) b.destroy?.();
     this.hpBar?.destroy();
     super.destroy(fromScene);
   }
