@@ -121,6 +121,34 @@ export const TUNING = {
     coilRadius: 2.5,
     segmentRadius: 7,
   },
+  ice: {
+    /**
+     * On ice, velocity closes this fraction-per-time-constant toward the wanted
+     * velocity (ms). Larger = slipperier. Normal floor is instant.
+     */
+    glideMs: 420,
+    /** Speed below which a sliding body stops dead (avoids endless creep). */
+    stopSpeed: 4,
+  },
+  crackedIce: {
+    /** After the knight steps off, the tile shows cracks for this long, then breaks. */
+    crackMs: 450,
+  },
+  slime: {
+    hp: 2,
+    speed: 0,
+    aggroRange: 110,
+    /** Crouch before a hop, the hop itself, then a rest. */
+    windupMs: 320,
+    hopMs: 260,
+    hopSpeed: 95,
+    restMs: 520,
+    biteRadius: 11,
+    /** The big slime splits into this many small ones. */
+    splitCount: 2,
+    smallHp: 1,
+    smallHopSpeed: 110,
+  },
   bomb: {
     speed: 20,
     fuseMs: 6000,

@@ -7,7 +7,7 @@ import { loadSettings, saveSettings } from '../core/settings';
 export type SfxName =
   | 'swing' | 'hit' | 'clang' | 'tick' | 'explosion' | 'key' | 'chest' | 'locked'
   | 'door' | 'hurt' | 'armor' | 'defuse' | 'enemyDie' | 'reflect' | 'victory' | 'gameover' | 'drop' | 'click'
-  | 'bow' | 'wither';
+  | 'bow' | 'wither' | 'crack' | 'shatter' | 'squish';
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -109,6 +109,13 @@ class Sfx {
         case 'drop': this.tone('triangle', 300, 120, 0.15, 0.3); break;
         case 'click': this.tone('square', 900, 900, 0.03, 0.12); break;
         case 'bow': this.tone('triangle', 520, 180, 0.12, 0.25); this.noise(0.08, 0.2, 'bandpass', 1800, 900); break;
+        case 'crack': this.noise(0.06, 0.35, 'highpass', 5000); this.tone('square', 1800, 1400, 0.04, 0.08); break;
+        case 'shatter':
+          this.noise(0.3, 0.45, 'highpass', 3500, 1500);
+          [2400, 3100, 2700].forEach((f, i) => this.tone('triangle', f, f * 0.9, 0.08, 0.1, i * 0.04));
+          this.noise(0.35, 0.25, 'lowpass', 700, 200, 0.12);
+          break;
+        case 'squish': this.tone('sine', 260, 520, 0.12, 0.3); this.tone('sine', 300, 600, 0.1, 0.2, 0.06); break;
         case 'wither': this.tone('sawtooth', 140, 70, 0.3, 0.25); this.noise(0.25, 0.2, 'lowpass', 600, 120); break;
         case 'victory':
           [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.18, 0.18, i * 0.14));

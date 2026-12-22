@@ -200,19 +200,59 @@ export const CATACOMBS: LevelDef = {
 };
 ```
 
-Then add it to the list in `src/content/levels/index.ts`. `LEVEL_ORDER` sets the play order:
-the level select shows every level in that order, and "Next level" on the Victory screen
-follows it, carrying the knight's lives, armor, keys and enchantments over. Starting a level
+Then add it to an act in `ACTS` in `src/content/levels/index.ts`. Acts are the level select's
+tabs, and each act has one setting. `LEVEL_ORDER` is every act's levels in turn: "Next level"
+on the Victory screen follows it (crossing from one act into the next), carrying the knight's
+lives, armor, keys and enchantments over. Starting a level
 from the level select gives a fresh knight. Open `index.html?play=<levelId>` to jump straight in.
 
 Rules (all checked automatically for every level in `tests/level.test.ts`):
 - Two neighbouring rooms connect only when both have a door on their shared side.
 - Exactly one `P` (player start).
 - Torches must have floor directly below them.
-- Every enemy, key and chest must be reachable on foot from the start.
+- Every enemy, key and chest must be reachable on foot from the start, without stepping on
+  cracked ice; so must every other non-solid tile. Cracked ice is only ever a shortcut.
+- Within an act, each level has more rooms than the one before it, and an act's levels
+  share one theme.
 - Big enemies (the mecha is 3x3 tiles) need floor under their whole footprint along their
   patrol. `M` patrols an 8x4 box and `N` patrols 8 tiles side to side; add a new glyph for a
   different path.
+
+---
+
+### Themes and tiles
+
+A level's `theme` (`'crypt'` or `'frost'`) picks its tileset, vignette and ambience (frost
+adds falling snow). To add a theme:
+
+- Add a `TilePalette` and a `drawTileset(...)` call in `src/art/tiles.ts`. Every theme
+  uses the same frame layout.
+- Add the theme name to `LevelTheme`.
+
+Tiles are registered in `src/content/tiles/index.ts` with properties the engine reads:
+
+| Property | Effect | Example |
+|---|---|---|
+| `solid` | blocks movement | `wall`, `water` |
+| `look` | how it is drawn: `floor`, `wall` (auto-tiled), `void`, `ice`, `crackedIce`, `water` | |
+| `slippery` | bodies glide toward the wanted velocity (`TUNING.ice.glideMs`) instead of snapping; this applies to the knight, enemies, bombs and knockback | `ice` |
+| `breaksInto` | once the knight steps off, it cracks and then becomes this tile (`TUNING.crackedIce.crackMs`) | `crackedIce` becomes `water` |
+
+Frost glyphs in the standard legend:
+
+| Glyph | Places |
+|---|---|
+| `~` | ice |
+| `%` | cracked ice |
+| `=` | water |
+| `O` | frost slime |
+| `o`, `z`, `s`, `k` | slime, zombie, spider or key standing on ice |
+
+### Enemies that split
+
+`splitInto: { enemy, count }` on an `EnemyDef` bursts it into `count` new enemies when it
+dies; the frost slime splits into two small slimes. The new enemies fly apart, are already
+aggroed, and count toward the win condition and the red arrows.
 
 ---
 

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ensureTexture, safePlay } from '../art';
-import { EDGE, FLOOR_VARIANTS, SOLID_TILE_INDICES, TILE } from '../art/tiles';
+import { EDGE, FLOOR_VARIANTS, SOLID_TILE_INDICES, TILE, TILE_FRAME_COUNT, tilesetKey } from '../art/tiles';
 import { wireAudio } from '../audio/wireAudio';
 import { TUNING } from '../config/tuning';
 import { DEFAULT_LEVEL_ID, levelNumber, levels } from '../content/levels';
@@ -18,7 +18,8 @@ import { Chest, Door, KeyPickup, createTorch } from '../entities/Props';
 import { InputManager } from '../input/InputState';
 import { KeyboardControls } from '../input/KeyboardControls';
 import { TouchControls } from '../input/TouchControls';
-import { groupAdjacent, parseLevel, roomAt, tileAt } from '../level/LevelLoader';
+import { groupAdjacent, parseLevel, roomAt, setTileAt, tileAt } from '../level/LevelLoader';
+import { createCrackedIce, updateCrackedIce, type CrackedIceState } from '../logic/crackedIce';
 import type { ParsedLevel, Spawn } from '../level/types';
 import { applyDirectLifeLoss, resolveAttack, type DamageEvent } from '../logic/damage';
 import { swordDamage } from '../logic/enchantments';
@@ -62,6 +63,9 @@ export class GameScene extends Phaser.Scene implements World {
   private enemyArrows: Phaser.GameObjects.Image[] = [];
   private wallLayer!: Phaser.Tilemaps.TilemapLayer;
   private cleanup: (() => void)[] = [];
+  private crackedIce: CrackedIceState = createCrackedIce();
+  /** Broken cracked-ice tiles and what they were, for the stranding safety net. */
+  private brokenIce = new Map<string, string>();
   private readonly playerView = { x: 0, y: 0, roomIndex: -1, alive: true };
 
   constructor() {
@@ -85,6 +89,8 @@ export class GameScene extends Phaser.Scene implements World {
     this.transitioning = false;
     this.currentRoom = -1;
     this.cleanup = [];
+    this.crackedIce = createCrackedIce();
+    this.brokenIce = new Map();
   }
 
   create(): void {
@@ -104,7 +110,10 @@ export class GameScene extends Phaser.Scene implements World {
     cam.setViewport(0, TUNING.display.hudHeight, TUNING.display.width, TUNING.display.height - TUNING.display.hudHeight);
     cam.setRoundPixels(true);
     cam.setBackgroundColor('#0b0b12');
-    this.add.image(0, 0, ensureTexture(this, 'vignette', 256, 160)).setOrigin(0).setScrollFactor(0).setDepth(9000);
+    const frost = this.level.theme === 'frost';
+    const vignette = frost ? 'vignette_frost' : 'vignette';
+    this.add.image(0, 0, ensureTexture(this, vignette, 256, 160)).setOrigin(0).setScrollFactor(0).setDepth(9000);
+    if (frost) this.addSnowfall();
     this.enemyArrows = [];
     for (let i = 0; i < TUNING.ui.indicatorMaxEnemies; i++) {
       this.enemyArrows.push(
@@ -128,33 +137,50 @@ export class GameScene extends Phaser.Scene implements World {
 
   /* ------------------------------------------------------------------ setup */
 
+  private lookAt(c: number, r: number): string {
+    const id = tileAt(this.level, c, r);
+    if (id === undefined) return 'void';
+    const def = tileDefs.get(id);
+    return def.look ?? (def.solid ? 'wall' : 'floor');
+  }
+
+  /** Tileset frame for one cell; walls auto-tile against their neighbours. */
+  private frameAt(c: number, r: number): number {
+    const wallish = (cc: number, rr: number) => {
+      const l = this.lookAt(cc, rr);
+      return l === 'wall' || l === 'void';
+    };
+    switch (this.lookAt(c, r)) {
+      case 'void':
+        return TILE.void;
+      case 'water':
+        return TILE.water;
+      case 'ice':
+        return (c + r) % 3 === 0 ? TILE.ice1 : TILE.ice0;
+      case 'crackedIce':
+        return this.crackedIce.cracking.has(`${c},${r}`) ? TILE.crackingIce : TILE.crackedIce;
+      case 'wall': {
+        if (!wallish(c, r + 1)) return TILE.wallFace;
+        const mask = (wallish(c, r - 1) ? 0 : EDGE.north) | (wallish(c + 1, r) ? 0 : EDGE.east) | (wallish(c - 1, r) ? 0 : EDGE.west);
+        return mask ? TILE.wallTopEdges + mask : TILE.wallTop;
+      }
+      default:
+        return (c * 7 + r * 13 + ((c * r) % 5)) % FLOOR_VARIANTS;
+    }
+  }
+
   private buildTilemap(): void {
     const { cols, rows } = this.level;
-    const solidAt = (c: number, r: number) => {
-      const id = tileAt(this.level, c, r);
-      return id === undefined || tileDefs.get(id).solid;
-    };
     const data: number[][] = [];
     for (let r = 0; r < rows; r++) {
       const row: number[] = [];
-      for (let c = 0; c < cols; c++) {
-        const id = tileAt(this.level, c, r)!;
-        if (id === 'void') row.push(TILE.void);
-        else if (tileDefs.get(id).solid) {
-          if (!solidAt(c, r + 1)) row.push(TILE.wallFace);
-          else {
-            const mask =
-              (solidAt(c, r - 1) ? 0 : EDGE.north) | (solidAt(c + 1, r) ? 0 : EDGE.east) | (solidAt(c - 1, r) ? 0 : EDGE.west);
-            row.push(mask ? TILE.wallTopEdges + mask : TILE.wallTop);
-          }
-        }
-        else row.push(((c * 7 + r * 13 + ((c * r) % 5)) % FLOOR_VARIANTS) as number);
-      }
+      for (let c = 0; c < cols; c++) row.push(this.frameAt(c, r));
       data.push(row);
     }
     const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
-    ensureTexture(this, 'tiles', 16 * (TILE.wallTopEdges + 8), 16, '#262c3b');
-    const tileset = map.addTilesetImage('tiles', 'tiles', T, T, 0, 0)!;
+    const key = tilesetKey(this.level.theme);
+    ensureTexture(this, key, 16 * TILE_FRAME_COUNT, 16, '#262c3b');
+    const tileset = map.addTilesetImage(key, key, T, T, 0, 0)!;
     this.wallLayer = map.createLayer(0, tileset, 0, 0)!;
     this.wallLayer.setCollision(SOLID_TILE_INDICES);
     this.wallLayer.setDepth(-100);
@@ -187,11 +213,11 @@ export class GameScene extends Phaser.Scene implements World {
     );
   }
 
-  private spawnEnemy(s: Spawn): void {
+  private spawnEnemy(s: Spawn): Enemy | null {
     const def = enemyDefs.tryGet(s.params.enemy as string);
     if (!def) {
       console.warn(`[level] unknown enemy "${String(s.params.enemy)}"`);
-      return;
+      return null;
     }
     // Big enemies are centred on their spawn tile's top-left block.
     const x = s.x + (def.size[0] - T) / 2;
@@ -202,6 +228,50 @@ export class GameScene extends Phaser.Scene implements World {
     const body = e.body as Phaser.Physics.Arcade.Body;
     body.setCollideWorldBounds(true);
     if (def.solid) body.setImmovable(true);
+    return e;
+  }
+
+  /** A slime bursting into smaller slimes that fly apart. */
+  private splitEnemy(parent: Enemy): void {
+    const split = parent.def.splitInto;
+    if (!split) return;
+    for (let i = 0; i < split.count; i++) {
+      const a = (i / split.count) * Math.PI * 2 + this.random() * 0.8;
+      const child = this.spawnEnemy({
+        kind: 'enemy',
+        col: Math.floor(parent.x / T),
+        row: Math.floor(parent.y / T),
+        x: parent.x + Math.cos(a) * 3,
+        y: parent.y + Math.sin(a) * 3,
+        roomIndex: parent.roomIndex,
+        params: { enemy: split.enemy },
+        uid: `${parent.uid}/${i}`,
+      });
+      if (!child) continue;
+      child.aggro = true;
+      // The swing that popped the parent must not also pop the children.
+      this.knight.swingHits.add(child);
+      child.shove(a, 110, this.timeMs);
+    }
+  }
+
+  /** Light snow drifting across the view (frost levels). */
+  private addSnowfall(): void {
+    const { width } = TUNING.display;
+    const snow = this.add.particles(0, 0, ensureTexture(this, 'snowflake', 3, 3), {
+      x: { min: -20, max: width + 20 },
+      y: -4,
+      lifespan: 7000,
+      speedY: { min: 10, max: 22 },
+      speedX: { min: -8, max: 4 },
+      scale: { min: 0.5, max: 1 },
+      alpha: { start: 0.8, end: 0.2 },
+      frequency: 260,
+      quantity: 1,
+    });
+    snow.setScrollFactor(0).setDepth(8900);
+    // Start with snow already falling rather than an empty sky.
+    snow.fastForward(6000);
   }
 
   private teardown(): void {
@@ -291,8 +361,10 @@ export class GameScene extends Phaser.Scene implements World {
     }
     this.timeMs += dt;
 
+    this.knight.onIce = this.isSlipperyAt(this.knight.x, this.knight.y + 5);
     if (this.knight.tick(input, dt, this.timeMs)) this.bus.emit('swordSwing', {});
     this.applyEffectDamage();
+    this.updateCrackedIce();
     this.syncPlayerView();
 
     const room = this.playerView.roomIndex;
@@ -469,6 +541,57 @@ export class GameScene extends Phaser.Scene implements World {
     const room = spec.shooter.roomIndex;
     this.arrows.push(new Arrow(this, spec.x, spec.y, spec.angle, spec.speed, spec.attackId, spec.shooter, room, spec.flaming));
     this.bus.emit('arrowFired', { at: { x: spec.x, y: spec.y } });
+  }
+
+  isSlipperyAt(x: number, y: number): boolean {
+    const id = tileAt(this.level, Math.floor(x / T), Math.floor(y / T));
+    return id !== undefined && tileDefs.get(id).slippery === true;
+  }
+
+  /** Cracked ice under the knight: cracks when they step off, breaks soon after. */
+  private updateCrackedIce(): void {
+    const k = this.knight;
+    const c = Math.floor(k.x / T);
+    const r = Math.floor((k.y + 5) / T);
+    const id = tileAt(this.level, c, r);
+    const under = k.alive && id && tileDefs.get(id).breaksInto ? `${c},${r}` : null;
+    if (!under && this.crackedIce.stepped.size === 0 && this.crackedIce.cracking.size === 0) return;
+    const { started, broken } = updateCrackedIce(this.crackedIce, under, this.timeMs, TUNING.crackedIce.crackMs);
+    for (const key of started) {
+      const [cc, rr] = key.split(',').map(Number);
+      this.wallLayer.putTileAt(this.frameAt(cc, rr), cc, rr);
+      this.bus.emit('iceCracked', { at: { x: cc * T + T / 2, y: rr * T + T / 2 } });
+    }
+    for (const key of broken) {
+      const [cc, rr] = key.split(',').map(Number);
+      const from = tileAt(this.level, cc, rr)!;
+      const into = tileDefs.get(from).breaksInto!;
+      this.brokenIce.set(key, from);
+      this.replaceTile(cc, rr, into);
+      const at = { x: cc * T + T / 2, y: rr * T + T / 2 };
+      this.bus.emit('iceBroken', { at });
+      this.fx('poof', at.x, at.y, 0xc8e6ff, 1.1);
+    }
+    // Safety net: never leave the knight stranded on a lone tile. If every
+    // neighbour is solid, refreeze one that broke.
+    if (under && broken.length) {
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      if (dirs.every(([dc, dr]) => !this.isFloorAt((c + dc) * T + 1, (r + dr) * T + 1))) {
+        for (const [dc, dr] of dirs) {
+          const key = `${c + dc},${r + dr}`;
+          const was = this.brokenIce.get(key);
+          if (!was) continue;
+          this.brokenIce.delete(key);
+          this.replaceTile(c + dc, r + dr, was);
+          break;
+        }
+      }
+    }
+  }
+
+  private replaceTile(c: number, r: number, id: string): void {
+    setTileAt(this.level, c, r, id);
+    this.wallLayer.putTileAt(this.frameAt(c, r), c, r);
   }
 
   isFloorAt(x: number, y: number): boolean {
@@ -661,6 +784,10 @@ export class GameScene extends Phaser.Scene implements World {
     for (const e of dead) {
       const at = e.center();
       this.fx('poof', at.x, at.y, 0xffffff, e.def.size[0] / 16);
+      if (e.def.splitInto) {
+        this.splitEnemy(e);
+        this.bus.emit('enemySplit', { enemyId: e.def.id, at });
+      }
       e.destroy();
       this.bus.emit('enemyKilled', { enemyId: e.def.id, at, remaining: this.enemies.length });
     }

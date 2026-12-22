@@ -52,4 +52,22 @@ export function generateFx(scene: Phaser.Scene): void {
   v.ctx.fillStyle = grad;
   v.ctx.fillRect(0, 0, width, h);
   addFramedCanvas(scene, 'vignette', v.canvas, width, h);
+
+  // Frost: a colder, slightly lighter vignette with a pale rim of rime.
+  const f = makeCanvas(width, h);
+  const fg = f.ctx.createRadialGradient(width / 2, h / 2, h * 0.38, width / 2, h / 2, width * 0.62);
+  fg.addColorStop(0, 'rgba(0,0,0,0)');
+  fg.addColorStop(0.8, 'rgba(10,24,48,0.55)');
+  fg.addColorStop(1, 'rgba(150,190,230,0.35)');
+  f.ctx.fillStyle = fg;
+  f.ctx.fillRect(0, 0, width, h);
+  addFramedCanvas(scene, 'vignette_frost', f.canvas, width, h);
+
+  // Snowflake for the falling-snow ambience.
+  frames(scene, 'snowflake', 3, 3, 1, (p) => {
+    p.px(1, 0, '#cfe6ff');
+    p.rect(0, 1, 3, 1, '#cfe6ff');
+    p.px(1, 1, PAL.white);
+    p.px(1, 2, '#cfe6ff');
+  });
 }

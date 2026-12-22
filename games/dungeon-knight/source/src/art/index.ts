@@ -50,6 +50,12 @@ export function createAnimations(scene: Phaser.Scene): void {
   make('black_skeleton_walk', 'black_skeleton', [0, 1], 4);
   make('black_skeleton_draw', 'black_skeleton', [2], 1, 0);
   make('arrow_fire_burn', 'arrow_fire', [0, 1], 10);
+  make('slime_idle', 'slime', [0], 1);
+  make('slime_windup', 'slime', [1], 1, 0);
+  make('slime_hop', 'slime', [2], 1, 0);
+  make('slime_small_idle', 'slime_small', [0], 1);
+  make('slime_small_windup', 'slime_small', [1], 1, 0);
+  make('slime_small_hop', 'slime_small', [2], 1, 0);
   make('torch_flame', 'torch', [0, 1, 2], 8);
   make('door_open', 'door', [1, 2, 3, 4], 20, 0);
   make('key_spin', 'key', [0, 1, 2, 3, 2, 1], 8);

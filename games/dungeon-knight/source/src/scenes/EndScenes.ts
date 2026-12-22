@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ensureTexture } from '../art';
 import { TUNING } from '../config/tuning';
-import { levelNumber, levels, nextLevelId } from '../content/levels';
+import { actOf, levelNumber, levels, nextLevelId } from '../content/levels';
 import type { PlayerState } from '../core/types';
 import { pixelButton, pixelText } from '../ui/text';
 
@@ -29,7 +29,7 @@ export class GameOverScene extends Phaser.Scene {
     endScreen(this, 'Game Over', 0xd8283c, 'The crypt claims another knight.', [
       // Retry restarts the level with the stats you entered it with.
       { label: 'Retry', run: () => this.scene.start('Game', { levelId: data.levelId, playerState: data.playerState }) },
-      { label: 'Level select', run: () => this.scene.start('LevelSelect') },
+      { label: 'Level select', run: () => this.scene.start('LevelSelect', { act: actOf(data.levelId)?.id }) },
       { label: 'Main menu', run: () => this.scene.start('Menu') },
     ]);
   }
@@ -52,10 +52,11 @@ export class VictoryScene extends Phaser.Scene {
       });
     }
     actions.push(
-      { label: 'Level select', run: () => this.scene.start('LevelSelect') },
+      { label: 'Level select', run: () => this.scene.start('LevelSelect', { act: actOf(data.levelId)?.id }) },
       { label: 'Main menu', run: () => this.scene.start('Menu') },
     );
-    const title = next ? 'Victory!' : 'Dungeon cleared!';
+    const actDone = next !== null && actOf(next) !== actOf(data.levelId);
+    const title = !next ? 'Dungeon cleared!' : actDone ? 'Act complete!' : 'Victory!';
     endScreen(this, title, 0xffd25e, `Level ${levelNumber(data.levelId)} cleared in ${time}`, actions);
   }
 }

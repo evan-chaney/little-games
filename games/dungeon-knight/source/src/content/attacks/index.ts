@@ -59,6 +59,16 @@ attacks.register({
 });
 
 attacks.register({
+  id: 'slimeBite',
+  lifeDamage: 1,
+  armorDamage: 1,
+  armorAbsorbsLife: true,
+  blockable: true,
+  reflectable: true,
+  tags: ['melee', 'cold'],
+});
+
+attacks.register({
   id: 'bombExplosion',
   lifeDamage: 2,
   armorDamage: Infinity,

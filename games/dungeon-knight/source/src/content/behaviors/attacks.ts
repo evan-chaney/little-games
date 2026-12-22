@@ -136,3 +136,72 @@ behaviors.register({
     };
   },
 });
+
+/**
+ * Hop toward the player: crouch, spring, rest (frost slimes). Bites once
+ * per hop on contact. Unaggroed slimes make small aimless hops.
+ */
+behaviors.register({
+  id: 'hop',
+  create(params, enemy) {
+    const aggroRange = num(params, 'aggroRange', 110);
+    const windupMs = num(params, 'windupMs', 320);
+    const hopMs = num(params, 'hopMs', 260);
+    const hopSpeed = num(params, 'hopSpeed', 95);
+    const restMs = num(params, 'restMs', 520);
+    const biteRadius = num(params, 'biteRadius', 11);
+    const attackId = enemy.def.attack ?? 'slimeBite';
+    let state: 'rest' | 'windup' | 'hop' = 'rest';
+    let until = 0;
+    let dir = 0;
+    let speedMul = 1;
+    let bitten = false;
+    return {
+      update(e, world) {
+        const p = world.player;
+        const now = world.timeMs;
+        const inRoom = p.alive && p.roomIndex === e.roomIndex;
+        const d = distance(e, p);
+        if (!inRoom) e.aggro = false;
+        else if (d <= aggroRange) e.aggro = true;
+        if (until === 0) until = now + world.random() * restMs * 2;
+
+        if (state === 'hop') {
+          e.desired.set(Math.cos(dir) * hopSpeed * speedMul, Math.sin(dir) * hopSpeed * speedMul);
+          if (!bitten && e.aggro && p.alive && d <= biteRadius) {
+            bitten = true;
+            world.attackPlayer(makeAttack(attackId, e.center()), e);
+          }
+          if (now >= until) {
+            state = 'rest';
+            until = now + restMs * (0.8 + world.random() * 0.5) * (e.aggro ? 1 : 2);
+            e.playAnim('idle');
+          }
+          return;
+        }
+        e.desired.set(0, 0);
+        if (state === 'windup') {
+          if (now >= until) {
+            state = 'hop';
+            until = now + hopMs;
+            bitten = false;
+            if (e.aggro) dir = Math.atan2(p.y - e.y, p.x - e.x);
+            e.playAnim('walk');
+          }
+          return;
+        }
+        if (now < until) return;
+        state = 'windup';
+        until = now + windupMs;
+        e.busyUntil = until + hopMs;
+        if (e.aggro) {
+          speedMul = 1;
+        } else {
+          speedMul = 0.4;
+          dir = world.random() * Math.PI * 2;
+        }
+        e.playAnim('attack');
+      },
+    };
+  },
+});
