@@ -7,7 +7,8 @@ import { loadSettings, saveSettings } from '../core/settings';
 export type SfxName =
   | 'swing' | 'hit' | 'clang' | 'tick' | 'explosion' | 'key' | 'chest' | 'locked'
   | 'door' | 'hurt' | 'armor' | 'defuse' | 'enemyDie' | 'reflect' | 'victory' | 'gameover' | 'drop' | 'click'
-  | 'bow' | 'wither' | 'crack' | 'shatter' | 'squish';
+  | 'bow' | 'wither' | 'crack' | 'shatter' | 'squish'
+  | 'chill' | 'warm' | 'fade' | 'appear' | 'rumble' | 'slam';
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -116,6 +117,16 @@ class Sfx {
           this.noise(0.35, 0.25, 'lowpass', 700, 200, 0.12);
           break;
         case 'squish': this.tone('sine', 260, 520, 0.12, 0.3); this.tone('sine', 300, 600, 0.1, 0.2, 0.06); break;
+        case 'chill': [1800, 2400, 3000].forEach((f, i) => this.tone('sine', f, f * 1.1, 0.12, 0.12, i * 0.05)); break;
+        case 'warm': this.noise(0.3, 0.25, 'bandpass', 900, 500); this.tone('sine', 220, 330, 0.25, 0.12); break;
+        case 'fade': this.tone('sine', 600, 200, 0.35, 0.18); break;
+        case 'appear': this.tone('sawtooth', 180, 520, 0.12, 0.2); this.noise(0.1, 0.25, 'highpass', 3000); break;
+        case 'rumble': this.noise(0.6, 0.35, 'lowpass', 220, 120); this.tone('triangle', 60, 50, 0.6, 0.3); break;
+        case 'slam':
+          this.noise(0.4, 0.6, 'lowpass', 500, 80);
+          this.tone('square', 90, 40, 0.3, 0.35);
+          this.noise(0.25, 0.25, 'highpass', 4000, 1500, 0.05);
+          break;
         case 'wither': this.tone('sawtooth', 140, 70, 0.3, 0.25); this.noise(0.25, 0.2, 'lowpass', 600, 120); break;
         case 'victory':
           [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.18, 0.18, i * 0.14));

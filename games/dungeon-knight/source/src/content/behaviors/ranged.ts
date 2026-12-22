@@ -1,3 +1,4 @@
+import type { ArrowStyle } from '../../core/world';
 import { distance } from '../../logic/geometry';
 import { behaviors } from './registry';
 import { num } from './types';
@@ -42,7 +43,7 @@ behaviors.register({
     const drawMs = num(params, 'drawMs', 650);
     const cooldownMs = num(params, 'cooldownMs', 1700);
     const speed = num(params, 'arrowSpeed', 120);
-    const flaming = params.flaming === true;
+    const style = (params.arrowStyle as ArrowStyle | undefined) ?? 'plain';
     const attackId = enemy.def.attack ?? 'arrowShot';
     let drawing = false;
     let releaseAt = 0;
@@ -65,7 +66,7 @@ behaviors.register({
                 speed,
                 attackId,
                 shooter: e,
-                flaming,
+                style,
               });
             }
             e.playAnim('walk');

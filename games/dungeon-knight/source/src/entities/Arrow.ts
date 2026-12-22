@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import { ensureTexture, safePlay } from '../art';
 import { TUNING } from '../config/tuning';
+import type { ArrowStyle } from '../core/world';
 import type { Enemy } from './Enemy';
+
+const ARROW_TEXTURE: Record<ArrowStyle, string> = { plain: 'arrow', fire: 'arrow_fire', frost: 'arrow_frost' };
+/** Spark colour when an arrow hits something. */
+export const ARROW_SPARK: Record<ArrowStyle, number> = { plain: 0xb6bfcc, fire: 0xf59a2b, frost: 0x9fd8ff };
 
 /** A skeleton's arrow. Flies straight until it hits a wall, the player or the sword. */
 export class Arrow extends Phaser.GameObjects.Sprite {
@@ -17,12 +22,13 @@ export class Arrow extends Phaser.GameObjects.Sprite {
     readonly attackId: string,
     readonly shooter: Enemy,
     readonly roomIndex: number,
-    readonly flaming: boolean,
+    readonly style: ArrowStyle,
   ) {
-    super(scene, x, y, ensureTexture(scene, flaming ? 'arrow_fire' : 'arrow', 12, 5, '#b6bfcc'), 0);
+    super(scene, x, y, ensureTexture(scene, ARROW_TEXTURE[style], 12, 5, '#b6bfcc'), 0);
     scene.add.existing(this);
     this.setRotation(angle0);
-    if (flaming) safePlay(this, 'arrow_fire_burn');
+    if (style === 'fire') safePlay(this, 'arrow_fire_burn');
+    if (style === 'frost') safePlay(this, 'arrow_frost_glint');
   }
 
   step(dtMs: number): void {

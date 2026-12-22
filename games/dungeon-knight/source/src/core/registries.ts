@@ -85,6 +85,8 @@ export interface EnemyDef {
   hitRadius: number;
   /** Bosses get the named health bar at the top of the screen. */
   boss?: boolean;
+  /** Hovers: ignores ice (the ice wraith). */
+  floats?: boolean;
   /** On death, burst into `count` enemies of type `enemy` (the frost slime). */
   splitInto?: { enemy: string; count: number };
 }

@@ -50,6 +50,15 @@ export function createAnimations(scene: Phaser.Scene): void {
   make('black_skeleton_walk', 'black_skeleton', [0, 1], 4);
   make('black_skeleton_draw', 'black_skeleton', [2], 1, 0);
   make('arrow_fire_burn', 'arrow_fire', [0, 1], 10);
+  make('arrow_frost_glint', 'arrow_frost', [0, 1], 6);
+  make('frost_skeleton_walk', 'frost_skeleton', [0, 1], 4);
+  make('frost_skeleton_draw', 'frost_skeleton', [2], 1, 0);
+  make('wraith_float', 'wraith', [0, 1], 3);
+  make('wraith_claw', 'wraith', [2], 1, 0);
+  make('golem_walk', 'golem', [0, 1], 3);
+  make('golem_windup', 'golem', [2], 1, 0);
+  make('golem_stunned', 'golem', [3], 1, 0);
+  make('brazier_burn', 'brazier', [0, 1, 2], 8);
   make('slime_idle', 'slime', [0], 1);
   make('slime_windup', 'slime', [1], 1, 0);
   make('slime_hop', 'slime', [2], 1, 0);

@@ -8,7 +8,7 @@ import { armorVisual } from '../logic/armor';
 import { enchantmentLevel } from '../logic/enchantments';
 import { directionToAngle, vectorToDirection } from '../logic/geometry';
 import { glide } from '../logic/ice';
-import { INVULNERABLE, WITHER, hasEffect, speedMultiplier, tickEffectsWithDamage } from '../logic/statusEffects';
+import { CHILL, INVULNERABLE, WITHER, hasEffect, speedMultiplier, tickEffectsWithDamage } from '../logic/statusEffects';
 
 /** The knight. Reads only InputState; all outcome rules live in logic/. */
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -109,7 +109,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const invuln = hasEffect(this.playerState.statusEffects, INVULNERABLE);
     this.setAlpha(invuln && Math.floor(now / 70) % 2 === 0 ? 0.25 : 1);
     // Withered: the knight pulses a sickly purple.
+    // Chilled: frosted pale blue. Wither wins if both apply.
     if (hasEffect(this.playerState.statusEffects, WITHER)) this.setTint(Math.floor(now / 160) % 2 ? 0x9a6fc0 : 0x6a4a8a);
+    else if (hasEffect(this.playerState.statusEffects, CHILL)) this.setTint(0xa8d8ff);
     else if (this.isTinted) this.clearTint();
 
     this.setDepth(this.y + 8);

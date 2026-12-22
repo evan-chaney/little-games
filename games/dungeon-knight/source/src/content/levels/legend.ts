@@ -41,6 +41,16 @@ export const STANDARD_LEGEND: Record<string, LegendEntry> = {
   s: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'spider' } } },
   /** A key on ice. */
   k: { tile: 'ice', spawn: { kind: 'key', params: { keyType: 'gold' } } },
+  /** A free-standing brazier: blocks movement, and standing near it cures Chill. */
+  Y: { tile: 'floor', spawn: { kind: 'brazier' } },
+  F: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'frostArcher' } } },
+  /** A frost archer on ice. */
+  f: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'frostArcher' } } },
+  W: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'wraith' } } },
+  /** A wraith over ice. */
+  w: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'wraith' } } },
+  /** The Frost Golem boss, on the ice of its arena. */
+  G: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'golem' } } },
   // Chests: fixed contents per glyph; `requires` is the key type consumed.
   '1': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'heart', requires: 'gold' } } },
   '2': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'armorRepair', requires: 'gold' } } },

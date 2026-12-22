@@ -4,6 +4,8 @@ import { CATACOMBS } from './catacombs';
 import { CRYPT } from './crypt';
 import { FROST_GATE } from './frostGate';
 import { LAIR } from './lair';
+import { GOLEMS_HOLLOW } from './golemsHollow';
+import { RIME_VAULT } from './rimeVault';
 import { SHATTERED_HALLS } from './shatteredHalls';
 import { VAULT } from './vault';
 
@@ -25,7 +27,7 @@ const act = (id: string, name: string, defs: LevelDef[]): ActDef => ({
 /** Levels are grouped into acts, each with its own setting. */
 export const ACTS: ActDef[] = [
   act('crypt', 'Act I: The Crypt', [CRYPT, CATACOMBS, VAULT, LAIR]),
-  act('frost', 'Act II: The Frozen Depths', [FROST_GATE, SHATTERED_HALLS]),
+  act('frost', 'Act II: The Frozen Depths', [FROST_GATE, SHATTERED_HALLS, RIME_VAULT, GOLEMS_HOLLOW]),
 ];
 
 /** Play order across all acts. Every level can be started from the level select. */

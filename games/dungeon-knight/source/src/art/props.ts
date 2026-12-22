@@ -142,7 +142,31 @@ function fuse(p: Painter, f: number): void {
   p.px(6, f === 0 ? 5 : 2, PAL.torch1);
 }
 
+/** Standing iron brazier with a fire (3 flame frames). */
+function brazier(p: Painter, f: number): void {
+  p.rect(3, 14, 10, 2, 'rgba(0,0,0,0.4)');
+  // Legs and stem.
+  p.line(4, 15, 6, 11, PAL.iron1);
+  p.line(11, 15, 9, 11, PAL.iron1);
+  p.rect(7, 10, 2, 5, PAL.iron1);
+  // Bowl.
+  p.rect(2, 7, 12, 4, PAL.iron1);
+  p.rect(3, 10, 10, 1, PAL.iron0);
+  p.rect(2, 7, 12, 1, PAL.iron2);
+  p.px(4, 8, PAL.iron3);
+  // Coals.
+  p.rect(4, 6, 8, 1, PAL.torch0);
+  // Fire.
+  const shapes = [
+    ['..1.1...', '.1212.1.', '.12321..', '1233321.', '.123321.'],
+    ['.1...1..', '.12.121.', '1232321.', '.123321.', '1233321.'],
+    ['...1.1..', '.1.121..', '.123221.', '1233321.', '.123321.'],
+  ];
+  p.grid(4, 1, shapes[f], { '1': PAL.torch1, '2': PAL.torch2, '3': PAL.torch3 });
+}
+
 export function generateProps(scene: Phaser.Scene): void {
+  frames(scene, 'brazier', 16, 16, 3, brazier);
   frames(scene, 'door', 16, 16, 5, (p, f) => doorClosed(p, [0, 4, 8, 12, 16][f]));
   frames(scene, 'chest', 16, 16, 2, (p, f) => chest(p, f === 1));
   frames(scene, 'key', 16, 16, 4, key);

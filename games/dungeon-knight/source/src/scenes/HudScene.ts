@@ -5,7 +5,7 @@ import { TUNING } from '../config/tuning';
 import { saveSettings } from '../core/settings';
 import type { PlayerState } from '../core/types';
 import { enchantmentLevel } from '../logic/enchantments';
-import { WITHER, hasEffect } from '../logic/statusEffects';
+import { CHILL, WITHER, hasEffect } from '../logic/statusEffects';
 import { keyCount } from '../logic/player';
 import { pixelButton, pixelText, type Button } from '../ui/text';
 import type { GameScene } from './GameScene';
@@ -19,6 +19,7 @@ export class HudScene extends Phaser.Scene {
   private enemyText!: ReturnType<typeof pixelText>;
   private enchantText!: ReturnType<typeof pixelText>;
   private witherIcon!: Phaser.GameObjects.Image;
+  private chillIcon!: Phaser.GameObjects.Image;
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossName!: ReturnType<typeof pixelText>;
   private bossAnnounced = false;
@@ -65,6 +66,7 @@ export class HudScene extends Phaser.Scene {
     this.enemyText = pixelText(this, 149, 5, '0', { originX: 0, originY: 0 });
     this.enchantText = pixelText(this, 166, 5, '', { originX: 0, originY: 0, color: 0xb36bff });
     this.witherIcon = this.add.image(203, 4, ensureTexture(this, 'hud_wither', 7, 7)).setOrigin(0).setVisible(false);
+    this.chillIcon = this.add.image(212, 4, ensureTexture(this, 'hud_chill', 7, 7)).setOrigin(0).setVisible(false);
 
     // Named boss health bar, just under the HUD strip.
     this.bossBar = this.add.graphics().setDepth(50);
@@ -138,6 +140,9 @@ export class HudScene extends Phaser.Scene {
     const effects = this.gameScene.knight?.playerState.statusEffects ?? [];
     const withered = hasEffect(effects, WITHER);
     this.witherIcon.setVisible(withered && Math.floor(this.time.now / 250) % 4 !== 0);
+    const chill = effects.find((e) => e.id === CHILL);
+    // Steady while fresh; blinks in its last second.
+    this.chillIcon.setVisible(!!chill && (chill.remainingMs > 1000 || Math.floor(this.time.now / 120) % 2 === 0));
 
     // Floating joystick.
     const g = this.joystick;
