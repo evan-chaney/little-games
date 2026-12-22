@@ -28,6 +28,19 @@ export const STANDARD_LEGEND: Record<string, LegendEntry> = {
   B: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'blackSkeleton' } } },
   // The serpent boss: its room should be open floor so it can slither around.
   X: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'serpent' } } },
+  // Act II: the Frozen Depths.
+  '~': { tile: 'ice' },
+  '%': { tile: 'crackedIce' },
+  '=': { tile: 'water' },
+  O: { tile: 'floor', spawn: { kind: 'enemy', params: { enemy: 'slime' } } },
+  /** A slime sitting on ice. */
+  o: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'slime' } } },
+  /** A zombie standing on ice. */
+  z: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'zombie' } } },
+  /** A spider on ice. */
+  s: { tile: 'ice', spawn: { kind: 'enemy', params: { enemy: 'spider' } } },
+  /** A key on ice. */
+  k: { tile: 'ice', spawn: { kind: 'key', params: { keyType: 'gold' } } },
   // Chests: fixed contents per glyph; `requires` is the key type consumed.
   '1': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'heart', requires: 'gold' } } },
   '2': { tile: 'floor', spawn: { kind: 'chest', params: { contains: 'armorRepair', requires: 'gold' } } },

@@ -22,6 +22,8 @@ export interface World {
   countBombs(roomIndex: number): number;
   /** Fires an arrow; `attackId` names the attack it delivers on hit. */
   spawnArrow(spec: ArrowSpec): void;
+  /** True if the tile at this world position is slippery (ice). */
+  isSlipperyAt(x: number, y: number): boolean;
   /** True if the tile under this world position is walkable floor. */
   isFloorAt(x: number, y: number): boolean;
   /** Pushes the player out of a solid circle (the serpent's body), staying inside `bounds`. */

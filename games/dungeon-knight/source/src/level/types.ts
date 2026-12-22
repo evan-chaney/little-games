@@ -12,6 +12,8 @@ export interface LegendEntry {
   spawn?: SpawnSpec;
 }
 
+export type LevelTheme = 'crypt' | 'frost';
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -23,6 +25,8 @@ export interface LevelDef {
   legend: Record<string, LegendEntry>;
   /** Tile used for empty room slots. */
   voidTile: string;
+  /** Art set: tiles, vignette and ambience. Defaults to 'crypt'. */
+  theme?: LevelTheme;
   /**
    * Expected spawn counts, checked by tests. Keys are a spawn kind, or
    * "enemy:<id>" for a specific enemy.
@@ -58,6 +62,7 @@ export interface Spawn {
 export interface ParsedLevel {
   id: string;
   name: string;
+  theme: LevelTheme;
   cols: number;
   rows: number;
   tileSize: number;

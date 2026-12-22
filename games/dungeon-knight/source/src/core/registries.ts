@@ -85,15 +85,26 @@ export interface EnemyDef {
   hitRadius: number;
   /** Bosses get the named health bar at the top of the screen. */
   boss?: boolean;
+  /** On death, burst into `count` enemies of type `enemy` (the frost slime). */
+  splitInto?: { enemy: string; count: number };
 }
 
 export const enemies = createRegistry<EnemyDef>('enemy');
 
 /* ---------- Tiles ---------- */
 
+/** How a tile is drawn; walls are auto-tiled from their neighbours. */
+export type TileLook = 'floor' | 'wall' | 'void' | 'ice' | 'crackedIce' | 'water';
+
 export interface TileDef {
   id: string;
   solid: boolean;
+  /** Defaults to 'wall' for solid tiles and 'floor' for the rest. */
+  look?: TileLook;
+  /** Slippery: movement eases toward the wanted velocity instead of snapping (ice). */
+  slippery?: boolean;
+  /** Breaks once the player steps off it, turning into `breaksInto` (cracked ice). */
+  breaksInto?: string;
 }
 
 export const tiles = createRegistry<TileDef>('tile');

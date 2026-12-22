@@ -1,26 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import '../src/content/data';
-import { LEVEL_ORDER, levels, nextLevelId } from '../src/content/levels';
+import { ACTS, LEVEL_ORDER, actOf, levels, nextLevelId } from '../src/content/levels';
 import { enemies, items, tiles } from '../src/core/registries';
 import { groupAdjacent, parseLevel, tileAt } from '../src/level/LevelLoader';
 import type { ParsedLevel } from '../src/level/types';
 
 describe('level order', () => {
-  it('has four levels and links each to the next', () => {
-    expect(LEVEL_ORDER).toEqual(['crypt', 'catacombs', 'vault', 'lair']);
+  it('groups levels into acts and links each level to the next, across acts', () => {
+    expect(ACTS.map((a) => a.id)).toEqual(['crypt', 'frost']);
+    expect(ACTS[0].levels).toEqual(['crypt', 'catacombs', 'vault', 'lair']);
+    expect(ACTS[1].levels).toEqual(['frostGate', 'shatteredHalls']);
+    expect(LEVEL_ORDER).toEqual(ACTS.flatMap((a) => a.levels));
     expect(nextLevelId('crypt')).toBe('catacombs');
-    expect(nextLevelId('catacombs')).toBe('vault');
-    expect(nextLevelId('vault')).toBe('lair');
-    expect(nextLevelId('lair')).toBeNull();
+    expect(nextLevelId('lair')).toBe('frostGate');
+    expect(nextLevelId('frostGate')).toBe('shatteredHalls');
+    expect(nextLevelId(LEVEL_ORDER[LEVEL_ORDER.length - 1])).toBeNull();
+    expect(actOf('shatteredHalls')?.id).toBe('frost');
   });
 
-  it('each level is larger than the one before', () => {
-    const sizes = LEVEL_ORDER.map((id) => parseLevel(levels.get(id), 16).rooms.length);
-    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1]);
+  it('each level is larger than the one before it in its act', () => {
+    for (const act of ACTS) {
+      const sizes = act.levels.map((id) => parseLevel(levels.get(id), 16).rooms.length);
+      for (let i = 1; i < sizes.length; i++) expect(sizes[i], `${act.id} level ${i + 1}`).toBeGreaterThan(sizes[i - 1]);
+    }
+  });
+
+  it('every act has one theme', () => {
+    for (const act of ACTS) {
+      const themes = new Set(act.levels.map((id) => levels.get(id).theme ?? 'crypt'));
+      expect(themes.size, act.id).toBe(1);
+    }
+    expect(levels.get('frostGate').theme).toBe('frost');
   });
 });
 
-/** Floor tiles a player can walk on (chests are solid props). */
+const open = (level: ParsedLevel, c: number, r: number) => {
+  const id = tileAt(level, c, r);
+  return id !== undefined && !tiles.get(id).solid;
+};
+
+/**
+ * Tiles a player can reach on foot from the start without ever stepping on
+ * cracked ice (chests are solid props). Cracked ice must only be a shortcut.
+ */
 function walkable(level: ParsedLevel): Set<string> {
   const chests = new Set(level.spawns.filter((s) => s.kind === 'chest').map((s) => `${s.col},${s.row}`));
   const player = level.spawns.find((s) => s.kind === 'player')!;
@@ -30,7 +52,8 @@ function walkable(level: ParsedLevel): Set<string> {
     const [c, r] = stack.pop()!;
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const k = `${c + dc},${r + dr}`;
-      if (seen.has(k) || chests.has(k) || tileAt(level, c + dc, r + dr) !== 'floor') continue;
+      const id = tileAt(level, c + dc, r + dr);
+      if (seen.has(k) || chests.has(k) || !id || tiles.get(id).solid || tiles.get(id).breaksInto) continue;
       seen.add(k);
       stack.push([c + dc, r + dr]);
     }
@@ -72,7 +95,20 @@ for (const id of LEVEL_ORDER) {
     it('every torch hangs on a wall face (floor directly below it)', () => {
       for (const s of level.spawns.filter((sp) => sp.kind === 'torch')) {
         expect(tileAt(level, s.col, s.row), `torch at ${s.col},${s.row}`).toBe('wall');
-        expect(tileAt(level, s.col, s.row + 1), `torch at ${s.col},${s.row}`).toBe('floor');
+        expect(open(level, s.col, s.row + 1), `torch at ${s.col},${s.row}`).toBe(true);
+      }
+    });
+
+    it('cracked ice never strands anyone: all solid ground is reachable without it', () => {
+      const reach = walkable(level);
+      const chests = new Set(level.spawns.filter((s) => s.kind === 'chest').map((s) => `${s.col},${s.row}`));
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          const id = tileAt(level, c, r)!;
+          const t = tiles.get(id);
+          if (t.solid || t.breaksInto || chests.has(`${c},${r}`)) continue;
+          expect(reach.has(`${c},${r}`), `${id} at ${c},${r}`).toBe(true);
+        }
       }
     });
 
@@ -95,7 +131,7 @@ for (const id of LEVEL_ORDER) {
         const r = level.rooms[s.roomIndex];
         for (let c = r.x / 16 + 1; c < (r.x + r.w) / 16 - 1; c++) {
           for (let row = r.y / 16 + 1; row < (r.y + r.h) / 16 - 1; row++) {
-            expect(tileAt(level, c, row), `boss room tile ${c},${row}`).toBe('floor');
+            expect(open(level, c, row), `boss room tile ${c},${row}`).toBe(true);
           }
         }
       }
@@ -112,7 +148,7 @@ for (const id of LEVEL_ORDER) {
             for (let dr = 0; dr < th; dr++) {
               const c = s.col + oc + dc;
               const r = s.row + or + dr;
-              expect(tileAt(level, c, r), `${String(s.params.enemy)} footprint ${c},${r}`).toBe('floor');
+              expect(open(level, c, r), `${String(s.params.enemy)} footprint ${c},${r}`).toBe(true);
             }
           }
         }

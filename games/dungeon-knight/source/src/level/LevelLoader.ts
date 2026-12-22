@@ -61,6 +61,7 @@ export function parseLevel(def: LevelDef, tileSize: number): ParsedLevel {
   return {
     id: def.id,
     name: def.name,
+    theme: def.theme ?? 'crypt',
     cols,
     rows,
     tileSize,
@@ -85,6 +86,12 @@ export function roomAt(level: ParsedLevel, x: number, y: number): number {
 export function tileAt(level: ParsedLevel, col: number, row: number): string | undefined {
   if (col < 0 || row < 0 || col >= level.cols || row >= level.rows) return undefined;
   return level.tiles[row * level.cols + col];
+}
+
+/** Changes a tile during play (cracked ice breaking). */
+export function setTileAt(level: ParsedLevel, col: number, row: number, id: string): void {
+  if (col < 0 || row < 0 || col >= level.cols || row >= level.rows) return;
+  level.tiles[row * level.cols + col] = id;
 }
 
 /** Groups orthogonally adjacent spawns of one kind (e.g. door tiles into doors). */

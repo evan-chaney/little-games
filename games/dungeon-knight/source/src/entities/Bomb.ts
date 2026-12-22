@@ -4,6 +4,7 @@ import { TUNING } from '../config/tuning';
 import type { Vec2 } from '../core/types';
 import type { World } from '../core/world';
 import { bombFuse } from '../logic/bombFuse';
+import { glide } from '../logic/ice';
 
 /** Clock-face bomb: creeps toward the player and explodes after two revolutions. */
 export class Bomb extends Phaser.GameObjects.Sprite {
@@ -11,6 +12,8 @@ export class Bomb extends Phaser.GameObjects.Sprite {
   done = false;
   defused = false;
   private lastTick = -1;
+  private vx = 0;
+  private vy = 0;
   private fadeAt = 0;
 
   constructor(
@@ -45,18 +48,41 @@ export class Bomb extends Phaser.GameObjects.Sprite {
       this.done = true;
       return 'exploded';
     }
-    // Slowly home in on the player, re-aiming continuously.
+    // Slowly home in on the player, re-aiming continuously. On ice the bomb
+    // keeps its momentum, so it can slide past the knight.
     const p = world.player;
+    const want = { x: 0, y: 0 };
+    let d = Infinity;
     if (p.alive && p.roomIndex === this.roomIndex) {
-      const d = Math.hypot(p.x - this.x, p.y - this.y);
+      d = Math.hypot(p.x - this.x, p.y - this.y);
       if (d > TUNING.bomb.stopDistance) {
-        const step = Math.min(d - TUNING.bomb.stopDistance, (TUNING.bomb.speed * dtMs) / 1000);
-        this.x += ((p.x - this.x) / d) * step;
-        this.y += ((p.y - this.y) / d) * step;
+        want.x = ((p.x - this.x) / d) * TUNING.bomb.speed;
+        want.y = ((p.y - this.y) / d) * TUNING.bomb.speed;
       }
     }
-    this.x = Phaser.Math.Clamp(this.x, this.bounds.left + 6, this.bounds.right - 6);
-    this.y = Phaser.Math.Clamp(this.y, this.bounds.top + 6, this.bounds.bottom - 6);
+    const slippery = world.isSlipperyAt(this.x, this.y);
+    const v = glide({ x: this.vx, y: this.vy }, want, dtMs, slippery);
+    this.vx = v.x;
+    this.vy = v.y;
+    let stepX = (v.x * dtMs) / 1000;
+    let stepY = (v.y * dtMs) / 1000;
+    if (!slippery && d !== Infinity) {
+      // On normal floor never overshoot the stopping distance.
+      const len = Math.hypot(stepX, stepY);
+      const max = Math.max(0, d - TUNING.bomb.stopDistance);
+      if (len > max && len > 0) {
+        stepX *= max / len;
+        stepY *= max / len;
+      }
+    }
+    this.x += stepX;
+    this.y += stepY;
+    const cx = Phaser.Math.Clamp(this.x, this.bounds.left + 6, this.bounds.right - 6);
+    const cy = Phaser.Math.Clamp(this.y, this.bounds.top + 6, this.bounds.bottom - 6);
+    if (cx !== this.x) this.vx = 0;
+    if (cy !== this.y) this.vy = 0;
+    this.x = cx;
+    this.y = cy;
     // Swell slightly in the last revolution.
     this.setScale(fuse.revolutionsCompleted >= TUNING.bomb.revolutions - 1 ? 1 + 0.06 * (fuse.tick % 2) : 1);
     this.setDepth(this.y + 6);

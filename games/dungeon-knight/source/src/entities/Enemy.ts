@@ -5,6 +5,7 @@ import type { EnemyDef } from '../core/registries';
 import type { StatusEffect, Vec2 } from '../core/types';
 import type { World } from '../core/world';
 import { tickEffects, speedMultiplier } from '../logic/statusEffects';
+import { glide } from '../logic/ice';
 import type { Behavior } from '../content/behaviors/types';
 import { createBehaviors } from '../content/behaviors/registry';
 
@@ -99,7 +100,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     for (const b of this.behaviors) b.update(this, world, dtMs);
 
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (now >= this.knockbackUntil) body.setVelocity(this.desired.x, this.desired.y);
+    if (now >= this.knockbackUntil) {
+      const v = glide(body.velocity, this.desired, dtMs, world.isSlipperyAt(this.x, this.footY - 2));
+      body.setVelocity(v.x, v.y);
+    }
 
     if (this.desired.lengthSq() > 1) this.heading = Math.atan2(this.desired.y, this.desired.x);
     if (this.def.facing === 'flip' && Math.abs(this.desired.x) > 0.5) this.setFlipX(this.desired.x < 0);
@@ -157,6 +161,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     g.fillStyle(0x7a1020, 1).fillRect(x, y, w, 2);
     g.fillStyle(0xd8283c, 1).fillRect(x, y, Math.max(0, Math.round((w * this.hp) / this.def.hp)), 2);
     g.setDepth(this.footY + 1000);
+  }
+
+  /** Pushes the enemy (e.g. a split slime flying out); it slides on ice. */
+  shove(angle: number, speed: number, now: number): void {
+    (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+    this.knockbackUntil = now + TUNING.enemy.knockbackMs;
   }
 
   /** Flash white without taking damage (used by armoured parts). */

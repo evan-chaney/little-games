@@ -7,6 +7,7 @@ import type { InputState } from '../input/InputState';
 import { armorVisual } from '../logic/armor';
 import { enchantmentLevel } from '../logic/enchantments';
 import { directionToAngle, vectorToDirection } from '../logic/geometry';
+import { glide } from '../logic/ice';
 import { INVULNERABLE, WITHER, hasEffect, speedMultiplier, tickEffectsWithDamage } from '../logic/statusEffects';
 
 /** The knight. Reads only InputState; all outcome rules live in logic/. */
@@ -21,6 +22,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   readonly swingHits = new Set<object>();
   /** Lives lost to damage-over-time effects since the scene last collected them. */
   pendingEffectDamage = 0;
+  /** Set by the scene each frame: standing on ice makes movement glide. */
+  onIce = false;
   private walkTime = 0;
   private knockbackUntil = 0;
   private readonly sword: Phaser.GameObjects.Sprite;
@@ -89,7 +92,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // Movement.
     const mul = (this.shieldUp ? TUNING.player.shieldSpeedMul : 1) * speedMultiplier(this.playerState.statusEffects);
     const speed = TUNING.player.speed * mul;
-    if (now >= this.knockbackUntil) body.setVelocity(input.moveX * speed, input.moveY * speed);
+    if (now >= this.knockbackUntil) {
+      const v = glide(body.velocity, { x: input.moveX * speed, y: input.moveY * speed }, dtMs, this.onIce);
+      body.setVelocity(v.x, v.y);
+    }
     // Facing follows movement, but is locked while swinging or shielding (strafe).
     if (!this.swinging && !this.shieldUp) this.facing = vectorToDirection(input.moveX, input.moveY, this.facing);
 

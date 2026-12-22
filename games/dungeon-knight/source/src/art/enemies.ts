@@ -262,7 +262,34 @@ function arrow(p: Painter, f: number, flaming: boolean): void {
   }
 }
 
+/** Frost slime frames: 0 idle, 1 squashed (wind-up), 2 stretched (mid-hop). */
+function slime(p: Painter, f: number, small: boolean): void {
+  const s = small ? 0.62 : 1;
+  const cx = 8;
+  const base = 14;
+  const w = Math.round((f === 1 ? 13 : f === 2 ? 9 : 11) * s);
+  const h = Math.round((f === 1 ? 7 : f === 2 ? 12 : 9) * s);
+  const lift = f === 2 ? Math.round(2 * s) : 0;
+  p.rect(cx - Math.round(w / 2) + 1, 14, w - 2, 2, 'rgba(0,0,0,0.35)');
+  const top = base - h - lift;
+  const left = cx - Math.floor(w / 2);
+  // Body: rounded jelly.
+  p.rect(left + 1, top, w - 2, h, '#4fa6d8');
+  p.rect(left, top + 1, w, h - 2, '#4fa6d8');
+  p.rect(left + 1, top + h - 2, w - 2, 2, '#2d6f9e');
+  // Frosty highlights and a frozen core.
+  p.rect(left + 2, top + 1, Math.max(1, Math.round(w / 3)), 1, '#c8ecff');
+  p.px(left + 1, top + 2, '#c8ecff');
+  p.rect(cx - 1, top + Math.floor(h / 2), 2, 2, '#e6f6ff');
+  // Eyes.
+  const ey = top + Math.max(2, Math.round(h * 0.35));
+  p.px(cx - Math.max(1, Math.round(2 * s)), ey, PAL.black);
+  p.px(cx + Math.max(1, Math.round(2 * s)) - 1, ey, PAL.black);
+}
+
 export function generateEnemies(scene: Phaser.Scene): void {
+  frames(scene, 'slime', 16, 16, 3, (p, f) => slime(p, f, false));
+  frames(scene, 'slime_small', 16, 16, 3, (p, f) => slime(p, f, true));
   frames(scene, 'skeleton', 16, 16, 3, (p, f) => skeleton(p, f, BONE, false));
   frames(scene, 'black_skeleton', 16, 16, 3, (p, f) => skeleton(p, f, BLACK_BONE, true));
   frames(scene, 'serpent_head', 16, 16, 1, serpentHead);
