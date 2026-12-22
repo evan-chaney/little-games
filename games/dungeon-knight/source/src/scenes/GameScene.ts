@@ -9,12 +9,15 @@ import { enemies as enemyDefs, items, makeAttack, tiles as tileDefs } from '../c
 import { loadSettings, type CameraMode } from '../core/settings';
 import type { AttackProps, PlayerState, Vec2 } from '../core/types';
 import type { ArrowSpec, World } from '../core/world';
-import { Arrow } from '../entities/Arrow';
+import { ARROW_SPARK, Arrow } from '../entities/Arrow';
 import { Bomb } from '../entities/Bomb';
 import { Enemy } from '../entities/Enemy';
 import { Fuse } from '../entities/Fuse';
 import { Player } from '../entities/Player';
-import { Chest, Door, KeyPickup, createTorch } from '../entities/Props';
+import { Brazier, Chest, Door, KeyPickup, createTorch } from '../entities/Props';
+import { doorLanes, ringTiles } from '../logic/frostBoss';
+import { isWarm, type HeatSource } from '../logic/heat';
+import { CHILL, hasEffect, removeEffect } from '../logic/statusEffects';
 import { InputManager } from '../input/InputState';
 import { KeyboardControls } from '../input/KeyboardControls';
 import { TouchControls } from '../input/TouchControls';
@@ -66,7 +69,11 @@ export class GameScene extends Phaser.Scene implements World {
   private crackedIce: CrackedIceState = createCrackedIce();
   /** Broken cracked-ice tiles and what they were, for the stranding safety net. */
   private brokenIce = new Map<string, string>();
-  private readonly playerView = { x: 0, y: 0, roomIndex: -1, alive: true };
+  /** Ice the golem's slam cracked; once broken it refreezes (key -> time). */
+  private slamCracked = new Set<string>();
+  private refreezeAt = new Map<string, number>();
+  private heat: HeatSource[] = [];
+  private readonly playerView = { x: 0, y: 0, roomIndex: -1, alive: true, facingAngle: 0 };
 
   constructor() {
     super('Game');
@@ -91,12 +98,16 @@ export class GameScene extends Phaser.Scene implements World {
     this.cleanup = [];
     this.crackedIce = createCrackedIce();
     this.brokenIce = new Map();
+    this.slamCracked = new Set();
+    this.refreezeAt = new Map();
+    this.heat = [];
   }
 
   create(): void {
     this.level = parseLevel(levels.get(this.levelId), T);
     this.bus = new EventBus();
     this.cleanup.push(wireAudio(this.bus));
+    this.bus.on('golemSlam', (e) => this.slamFx(e.at, e.radius));
     this.roomRects = this.level.rooms.map((r) => new Phaser.Geom.Rectangle(r.x, r.y, r.w, r.h));
     this.interiorRects = this.level.rooms.map((r) => new Phaser.Geom.Rectangle(r.x + T, r.y + T, r.w - 2 * T, r.h - 2 * T));
 
@@ -192,7 +203,14 @@ export class GameScene extends Phaser.Scene implements World {
     this.knight = new Player(this, playerSpawn.x, playerSpawn.y, this.entryState ?? createInitialPlayerState());
     this.physics.add.collider(this.knight, this.wallLayer);
 
-    for (const s of byKind('torch')) createTorch(this, s);
+    for (const s of byKind('torch')) {
+      createTorch(this, s);
+      this.heat.push({ x: s.x, y: s.y + 8, radius: TUNING.chill.torchRadius });
+    }
+    const braziers = byKind('brazier').map((s) => new Brazier(this, s));
+    this.physics.add.collider(this.knight, braziers);
+    this.physics.add.collider(this.enemyGroup, braziers);
+    for (const b of braziers) this.heat.push({ x: b.x, y: b.y, radius: TUNING.chill.brazierRadius });
 
     for (const s of byKind('enemy')) this.spawnEnemy(s);
     this.physics.add.collider(this.enemyGroup, this.wallLayer);
@@ -364,7 +382,9 @@ export class GameScene extends Phaser.Scene implements World {
     this.knight.onIce = this.isSlipperyAt(this.knight.x, this.knight.y + 5);
     if (this.knight.tick(input, dt, this.timeMs)) this.bus.emit('swordSwing', {});
     this.applyEffectDamage();
+    this.warmUp();
     this.updateCrackedIce();
+    this.updateRefreeze();
     this.syncPlayerView();
 
     const room = this.playerView.roomIndex;
@@ -407,6 +427,7 @@ export class GameScene extends Phaser.Scene implements World {
     this.playerView.x = this.knight.x;
     this.playerView.y = this.knight.y;
     this.playerView.alive = this.knight.alive;
+    this.playerView.facingAngle = this.knight.facingAngle;
     this.playerView.roomIndex = roomAt(this.level, this.knight.x, this.knight.y);
   }
 
@@ -422,10 +443,17 @@ export class GameScene extends Phaser.Scene implements World {
       return d - radius <= reach && (inArc(pc, fa, target, arcDeg) || d <= radius + 4);
     };
     for (const e of this.enemies) {
-      if (e.dead || k.swingHits.has(e) || !this.activeRooms.has(e.roomIndex)) continue;
+      if (e.dead || e.untargetable || k.swingHits.has(e) || !this.activeRooms.has(e.roomIndex)) continue;
       if (hits(e.center(), e.def.hitRadius)) {
         k.swingHits.add(e);
-        e.takeDamage(swordDamage(k.playerState), pc, TUNING.sword.knockback, this);
+        if (e.armored) {
+          e.flash(this.timeMs);
+          const at = { x: (pc.x + e.x) / 2, y: (pc.y + e.y) / 2 };
+          this.bus.emit('blocked', { at });
+          this.fx('spark', at.x, at.y, 0xc8e6ff);
+        } else {
+          e.takeDamage(swordDamage(k.playerState), pc, TUNING.sword.knockback, this);
+        }
         continue;
       }
       // Armoured body parts (the serpent's coils): the blade clangs off.
@@ -442,7 +470,7 @@ export class GameScene extends Phaser.Scene implements World {
       if (a.done || !hits(a, 5)) continue;
       a.done = true;
       this.bus.emit('blocked', { at: { x: a.x, y: a.y } });
-      this.fx('spark', a.x, a.y, a.flaming ? 0xf59a2b : 0xffffff, 0.7);
+      this.fx('spark', a.x, a.y, ARROW_SPARK[a.style], 0.7);
     }
     if (!TUNING.rules.swordDefusesBombs) return;
     for (const b of this.bombs) {
@@ -462,8 +490,24 @@ export class GameScene extends Phaser.Scene implements World {
       facing: k.facing,
       shieldUp: k.shieldUp,
     });
+    const wasChilled = hasEffect(k.playerState.statusEffects, CHILL);
     k.playerState = newState;
+    if (!wasChilled && hasEffect(newState.statusEffects, CHILL)) {
+      this.bus.emit('chilled', { at: k.center() });
+      this.fx('poof', k.x, k.y, 0xa8d8ff, 0.9);
+    }
     this.handleDamageEvents(events, attack.source, attacker, true);
+  }
+
+  /** Torches and braziers cure Chill. */
+  private warmUp(): void {
+    const k = this.knight;
+    if (!k.alive || !hasEffect(k.playerState.statusEffects, CHILL)) return;
+    if (!isWarm(k.center(), this.heat)) return;
+    k.playerState = { ...k.playerState, statusEffects: removeEffect(k.playerState.statusEffects, CHILL) };
+    this.bus.emit('warmed', { at: k.center() });
+    this.fx('spark', k.x, k.y - 4, 0xf59a2b, 0.8);
+    this.emitState();
   }
 
   /** Wither and other damage-over-time effects. */
@@ -539,7 +583,7 @@ export class GameScene extends Phaser.Scene implements World {
 
   spawnArrow(spec: ArrowSpec): void {
     const room = spec.shooter.roomIndex;
-    this.arrows.push(new Arrow(this, spec.x, spec.y, spec.angle, spec.speed, spec.attackId, spec.shooter, room, spec.flaming));
+    this.arrows.push(new Arrow(this, spec.x, spec.y, spec.angle, spec.speed, spec.attackId, spec.shooter, room, spec.style));
     this.bus.emit('arrowFired', { at: { x: spec.x, y: spec.y } });
   }
 
@@ -568,6 +612,7 @@ export class GameScene extends Phaser.Scene implements World {
       const into = tileDefs.get(from).breaksInto!;
       this.brokenIce.set(key, from);
       this.replaceTile(cc, rr, into);
+      if (this.slamCracked.delete(key)) this.refreezeAt.set(key, this.timeMs + TUNING.golem.refreezeMs);
       const at = { x: cc * T + T / 2, y: rr * T + T / 2 };
       this.bus.emit('iceBroken', { at });
       this.fx('poof', at.x, at.y, 0xc8e6ff, 1.1);
@@ -587,6 +632,86 @@ export class GameScene extends Phaser.Scene implements World {
         }
       }
     }
+  }
+
+  /** Water from slam-cracked ice freezes over again. */
+  private updateRefreeze(): void {
+    if (this.refreezeAt.size === 0) return;
+    for (const [key, at] of this.refreezeAt) {
+      if (this.timeMs < at) continue;
+      this.refreezeAt.delete(key);
+      const [c, r] = key.split(',').map(Number);
+      if (tileAt(this.level, c, r) !== 'water') continue;
+      this.replaceTile(c, r, 'ice');
+      this.fx('poof', c * T + T / 2, r * T + T / 2, 0xe6f2ff, 0.7);
+    }
+  }
+
+  crackIceAround(x: number, y: number, radius: number): void {
+    const c0 = Math.floor((x - radius) / T);
+    const c1 = Math.floor((x + radius) / T);
+    const r0 = Math.floor((y - radius) / T);
+    const r1 = Math.floor((y + radius) / T);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (Math.hypot(c * T + T / 2 - x, r * T + T / 2 - y) > radius) continue;
+        if (tileAt(this.level, c, r) !== 'ice') continue;
+        this.slamCracked.add(`${c},${r}`);
+        this.replaceTile(c, r, 'crackedIce');
+      }
+    }
+  }
+
+  shatterRing(roomIndex: number, ring: number): void {
+    const room = this.level.rooms[roomIndex];
+    if (!room) return;
+    const c0 = room.x / T + 1;
+    const r0 = room.y / T + 1;
+    const c1 = (room.x + room.w) / T - 2;
+    const r1 = (room.y + room.h) / T - 2;
+    const k = this.knight;
+    const kc = Math.floor(k.x / T);
+    const kr = Math.floor((k.y + 5) / T);
+    const occupied = (c: number, r: number) => {
+      if (Math.abs(c - kc) <= 1 && Math.abs(r - kr) <= 1) return true;
+      const tile = new Phaser.Geom.Rectangle(c * T, r * T, T, T);
+      return this.enemies.some((e) => {
+        if (e.dead || e.roomIndex !== roomIndex) return false;
+        const b = e.body as Phaser.Physics.Arcade.Body;
+        return Phaser.Geom.Intersects.RectangleToRectangle(tile, new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height));
+      });
+    };
+    const doors = this.level.spawns
+      .filter((s) => s.kind === 'door' && s.roomIndex === roomIndex)
+      .map((s) => ({ c: s.col, r: s.row }));
+    const lanes = doorLanes(c0, r0, c1, r1, doors);
+    let broke = 0;
+    for (const { c, r } of ringTiles(c0, r0, c1, r1, ring)) {
+      const id = tileAt(this.level, c, r);
+      const key = `${c},${r}`;
+      if (!id || tileDefs.get(id).solid || lanes.has(key) || occupied(c, r)) continue;
+      this.slamCracked.delete(key);
+      this.refreezeAt.delete(key);
+      this.replaceTile(c, r, 'water');
+      broke++;
+      if (broke % 3 === 0) this.fx('poof', c * T + T / 2, r * T + T / 2, 0xc8e6ff, 1);
+    }
+    this.bus.emit('iceBroken', { at: { x: room.x + room.w / 2, y: room.y + room.h / 2 } });
+    this.cameras.main.shake(400, 0.012);
+  }
+
+  private slamFx(at: Vec2, radius: number): void {
+    this.cameras.main.shake(220, 0.016);
+    const ring = this.add.circle(at.x, at.y, 4).setStrokeStyle(2, 0xc8e6ff, 0.9).setDepth(8400);
+    this.tweens.add({
+      targets: ring,
+      radius,
+      alpha: 0,
+      duration: 320,
+      onUpdate: () => ring.setStrokeStyle(2, 0xc8e6ff, ring.alpha),
+      onComplete: () => ring.destroy(),
+    });
+    this.fx('poof', at.x, at.y, 0xe6f2ff, 2);
   }
 
   private replaceTile(c: number, r: number, id: string): void {
@@ -628,7 +753,7 @@ export class GameScene extends Phaser.Scene implements World {
       const tip = a.tip();
       if (!this.isFloorAt(tip.x, tip.y)) {
         a.done = true;
-        this.fx('spark', tip.x, tip.y, a.flaming ? 0xf59a2b : 0xb6bfcc, 0.5);
+        this.fx('spark', tip.x, tip.y, ARROW_SPARK[a.style], 0.5);
         continue;
       }
       if (k.alive && distance(tip, k.center()) <= TUNING.arrow.hitRadius) {
@@ -687,7 +812,7 @@ export class GameScene extends Phaser.Scene implements World {
     }
     if (TUNING.rules.bombsDamageEnemies) {
       for (const e of this.enemies) {
-        if (!e.dead && distance(e.center(), at) <= radius + e.def.hitRadius) e.takeDamage(1, at, 120, this);
+        if (!e.dead && !e.untargetable && !e.armored && distance(e.center(), at) <= radius + e.def.hitRadius) e.takeDamage(1, at, 120, this);
       }
     }
   }
@@ -706,7 +831,7 @@ export class GameScene extends Phaser.Scene implements World {
       if (!id || tileDefs.get(id).solid) f.done = true;
       if (f.done) continue;
       for (const e of this.enemies) {
-        if (e.dead || e.roomIndex !== f.roomIndex) continue;
+        if (e.dead || e.untargetable || e.armored || e.roomIndex !== f.roomIndex) continue;
         if (distance(e.center(), f) <= e.def.hitRadius + TUNING.fuse.hitRadius) {
           e.takeDamage(TUNING.fuse.damage, f, 90, this);
           f.done = true;

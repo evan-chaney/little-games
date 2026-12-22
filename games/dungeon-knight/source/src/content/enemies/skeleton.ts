@@ -40,7 +40,7 @@ enemies.register({
     { id: 'kite', params: { aggroRange: B.aggroRange, minRange: B.minRange, maxRange: B.maxRange } },
     {
       id: 'shootArrow',
-      params: { drawMs: B.drawMs, cooldownMs: B.cooldownMs, arrowSpeed: B.arrowSpeed, flaming: true },
+      params: { drawMs: B.drawMs, cooldownMs: B.cooldownMs, arrowSpeed: B.arrowSpeed, arrowStyle: 'fire' },
     },
   ],
 });

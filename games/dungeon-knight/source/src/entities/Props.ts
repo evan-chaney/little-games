@@ -75,6 +75,35 @@ export class Door {
   }
 }
 
+/** Free-standing brazier: blocks movement and warms (cures Chill). */
+export class Brazier extends Phaser.Physics.Arcade.Sprite {
+  constructor(scene: Phaser.Scene, spawn: Spawn) {
+    super(scene, spawn.x, spawn.y, ensureTexture(scene, 'brazier', 16, 16, '#d9581c'), 0);
+    scene.add.existing(this);
+    scene.physics.add.existing(this, true);
+    this.body!.setSize(10, 6);
+    (this.body as Phaser.Physics.Arcade.StaticBody).setOffset(3, 9);
+    safePlay(this, 'brazier_burn');
+    this.anims?.setProgress?.(Math.random());
+    this.setDepth(spawn.y + 4);
+    const glow = scene.add
+      .image(spawn.x, spawn.y + 2, ensureTexture(scene, 'glow', 64, 64))
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xf59a2b)
+      .setAlpha(0.4)
+      .setScale(1.8)
+      .setDepth(5000);
+    scene.tweens.add({
+      targets: glow,
+      alpha: { from: 0.34, to: 0.46 },
+      scale: { from: 1.7, to: 1.9 },
+      duration: 200 + Math.random() * 120,
+      yoyo: true,
+      repeat: -1,
+    });
+  }
+}
+
 /** Wall torch with flickering additive glow. */
 export function createTorch(scene: Phaser.Scene, spawn: Spawn): Phaser.GameObjects.Image {
   const torch = scene.add.sprite(spawn.x, spawn.y, ensureTexture(scene, 'torch', 16, 16, '#d9581c'), 0);

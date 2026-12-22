@@ -3,11 +3,13 @@
 A top-down action game. You are a knight in a crypt, and you win each level by defeating
 every enemy. Act I has four levels: The Crypt (7 rooms), The Catacombs (12), The Deep Vault
 (15, with two mechas) and The Serpent's Lair (17, with skeleton archers, black skeletons
-whose flaming arrows wither you, and the Giant Serpent boss). Act II, The Frozen Depths, is
-in progress. It has The Frost Gate (10 rooms of slippery ice and splitting frost slimes) and
-The Shattered Halls (12, with cracked ice that breaks behind you). All are playable from the
-level select. Winning a level and choosing "Next level" carries your lives, armor, keys and
-enchantments into the next one. It runs in the browser on phones (touch) and desktop
+whose flaming arrows wither you, and the Giant Serpent boss). Act II, The Frozen Depths, has
+The Frost Gate (10 rooms of slippery ice and splitting frost slimes), The Shattered Halls
+(12, with cracked ice that breaks behind you), The Rime Vault (14, with frost archers whose
+arrows chill you, braziers to thaw at and ice wraiths that strike from behind) and The
+Golem's Hollow (16, ending at the Frost Golem). All are playable from the level select.
+Winning a level and choosing "Next level" carries your lives, armor, keys and enchantments
+into the next one. It runs in the browser on phones (touch) and desktop
 (keyboard and mouse).
 TypeScript, Phaser 3 (Arcade physics) and Vite. All art and sound are generated in code.
 

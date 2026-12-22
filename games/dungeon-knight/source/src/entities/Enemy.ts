@@ -37,6 +37,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    * (the serpent's armoured body). The sword clangs off them.
    */
   armoredParts: Vec2[] = [];
+  /** The sword clangs off the whole enemy (the golem outside its stun). */
+  armored = false;
+  /** Cannot be hit at all (a faded wraith). */
+  untargetable = false;
   private behaviors: Behavior[];
   private knockbackUntil = 0;
   private flashUntil = 0;
@@ -101,7 +105,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     if (now >= this.knockbackUntil) {
-      const v = glide(body.velocity, this.desired, dtMs, world.isSlipperyAt(this.x, this.footY - 2));
+      const slippery = !this.def.floats && world.isSlipperyAt(this.x, this.footY - 2);
+      const v = glide(body.velocity, this.desired, dtMs, slippery);
       body.setVelocity(v.x, v.y);
     }
 

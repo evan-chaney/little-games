@@ -3,6 +3,11 @@ import type { StatusEffect } from '../core/types';
 /** Built-in effect ids. Poison, slow, burning... can be added the same way. */
 export const INVULNERABLE = 'invulnerable';
 export const WITHER = 'wither';
+export const CHILL = 'chill';
+
+export function removeEffect(list: readonly StatusEffect[], id: string): StatusEffect[] {
+  return list.filter((e) => e.id !== id);
+}
 
 /** Adds an effect, refreshing (never shortening) one with the same id. */
 export function addEffect(list: readonly StatusEffect[], effect: StatusEffect): StatusEffect[] {

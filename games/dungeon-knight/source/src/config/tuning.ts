@@ -134,6 +134,51 @@ export const TUNING = {
     /** After the knight steps off, the tile shows cracks for this long, then breaks. */
     crackMs: 450,
   },
+  chill: {
+    durationMs: 5000,
+    speedMul: 0.6,
+    /** A lit torch or brazier this close (px, centre to centre) cures Chill. */
+    torchRadius: 26,
+    brazierRadius: 30,
+  },
+  frostArcher: {
+    hp: 2,
+    speed: 30,
+    aggroRange: 150,
+    minRange: 48,
+    maxRange: 100,
+    drawMs: 700,
+    cooldownMs: 2000,
+    arrowSpeed: 115,
+  },
+  wraith: {
+    hp: 2,
+    speed: 22,
+    aggroRange: 120,
+    /** Visible and drifting toward the player (can be hit). */
+    driftMs: 2200,
+    /** Faded out: untouchable. */
+    fadeMs: 1500,
+    /** Reappears this far behind the knight. */
+    behindDistance: 22,
+    /** Visible pause before the claw (can be hit). */
+    telegraphMs: 450,
+    clawReach: 20,
+  },
+  golem: {
+    hp: 12,
+    speed: 18,
+    /** Walk time between slams in each phase (full, <= 2/3 hp, <= 1/3 hp). */
+    walkMs: [2600, 2000, 1500],
+    windupMs: 800,
+    /** Shockwave radius (px) and how far the ice cracks around it. */
+    slamRadius: 40,
+    crackRadius: 28,
+    /** Stuck after a slam: the only time the sword hurts it. */
+    stunMs: 1500,
+    /** Ice the slam cracked refreezes this long after it breaks, so the arena never runs out. */
+    refreezeMs: 6000,
+  },
   slime: {
     hp: 2,
     speed: 0,

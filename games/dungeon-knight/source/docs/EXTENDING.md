@@ -247,6 +247,31 @@ Frost glyphs in the standard legend:
 | `=` | water |
 | `O` | frost slime |
 | `o`, `z`, `s`, `k` | slime, zombie, spider or key standing on ice |
+| `Y` | brazier: a solid prop that cures Chill |
+| `F`, `f` | frost archer (on floor, on ice) |
+| `W`, `w` | ice wraith (on floor, over ice) |
+| `G` | the Frost Golem boss, on ice |
+
+### Chill and heat
+
+Chill is a status effect (`CHILL` in `logic/statusEffects.ts`, applied by an attack's `applies`)
+that slows the knight to 60% for 5 s. A second hit refreshes it rather than stacking. Standing
+within `TUNING.chill.torchRadius` of a wall torch, or `brazierRadius` of a brazier, cures it.
+Torches and braziers register as heat sources in `GameScene`, and `logic/heat.ts` checks them.
+A level test requires a brazier in every room that has a chilling enemy.
+
+### Enemy flags for Act II
+
+- `floats: true`: the enemy ignores ice (the wraith).
+- `enemy.untargetable`: set by a behaviour; swords, bombs and fuses pass through, and the
+  body stops colliding (the faded wraith).
+- `enemy.armored`: set by a behaviour; the sword clangs off and bombs do nothing (the golem
+  outside its stun).
+- The `World` gains `crackIceAround(x, y, radius)`, which turns ice into cracked ice. Ice
+  cracked this way refreezes `TUNING.golem.refreezeMs` after it breaks. It also gains
+  `shatterRing(room, ring)`, which turns a ring of the room's interior to water while
+  sparing tiles under anyone and the two tiles in from each door. A test simulates both
+  shatters in every golem arena and checks each door still reaches the middle.
 
 ### Enemies that split
 

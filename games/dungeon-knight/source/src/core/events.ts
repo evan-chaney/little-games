@@ -26,6 +26,12 @@ export interface GameEvents {
   iceCracked: { at: Vec2 };
   iceBroken: { at: Vec2 };
   enemySplit: { enemyId: string; at: Vec2 };
+  chilled: { at: Vec2 };
+  warmed: { at: Vec2 };
+  wraithFaded: { at: Vec2 };
+  wraithAppeared: { at: Vec2 };
+  golemWindup: { at: Vec2 };
+  golemSlam: { at: Vec2; radius: number };
   witherTick: { at: Vec2 };
   levelCleared: { levelId: string; timeMs: number };
 }

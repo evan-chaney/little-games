@@ -9,7 +9,7 @@ describe('level order', () => {
   it('groups levels into acts and links each level to the next, across acts', () => {
     expect(ACTS.map((a) => a.id)).toEqual(['crypt', 'frost']);
     expect(ACTS[0].levels).toEqual(['crypt', 'catacombs', 'vault', 'lair']);
-    expect(ACTS[1].levels).toEqual(['frostGate', 'shatteredHalls']);
+    expect(ACTS[1].levels).toEqual(['frostGate', 'shatteredHalls', 'rimeVault', 'golemsHollow']);
     expect(LEVEL_ORDER).toEqual(ACTS.flatMap((a) => a.levels));
     expect(nextLevelId('crypt')).toBe('catacombs');
     expect(nextLevelId('lair')).toBe('frostGate');
@@ -39,12 +39,15 @@ const open = (level: ParsedLevel, c: number, r: number) => {
   return id !== undefined && !tiles.get(id).solid;
 };
 
+/** Solid props that stand on floor tiles. */
+const PROPS = ['chest', 'brazier'];
+
 /**
  * Tiles a player can reach on foot from the start without ever stepping on
  * cracked ice (chests are solid props). Cracked ice must only be a shortcut.
  */
 function walkable(level: ParsedLevel): Set<string> {
-  const chests = new Set(level.spawns.filter((s) => s.kind === 'chest').map((s) => `${s.col},${s.row}`));
+  const chests = new Set(level.spawns.filter((s) => PROPS.includes(s.kind)).map((s) => `${s.col},${s.row}`));
   const player = level.spawns.find((s) => s.kind === 'player')!;
   const seen = new Set<string>([`${player.col},${player.row}`]);
   const stack = [[player.col, player.row]];
@@ -101,7 +104,7 @@ for (const id of LEVEL_ORDER) {
 
     it('cracked ice never strands anyone: all solid ground is reachable without it', () => {
       const reach = walkable(level);
-      const chests = new Set(level.spawns.filter((s) => s.kind === 'chest').map((s) => `${s.col},${s.row}`));
+      const chests = new Set(level.spawns.filter((s) => PROPS.includes(s.kind)).map((s) => `${s.col},${s.row}`));
       for (let r = 0; r < level.rows; r++) {
         for (let c = 0; c < level.cols; c++) {
           const id = tileAt(level, c, r)!;
