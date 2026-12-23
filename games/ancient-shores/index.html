@@ -102,6 +102,11 @@
     letter-spacing:.08em;cursor:pointer}
   #fireBtn.on{display:block}
   #fireBtn:active{transform:scale(.94)}
+  /* narrow screens: sit above the readouts instead of on top of them */
+  @media (max-width:600px){
+    #fireBtn{width:80px;height:80px;
+      bottom:max(13rem,calc(env(safe-area-inset-bottom) + 12rem))}
+  }
   .curtain button.ghost{background:transparent;color:var(--paper);
     box-shadow:none;border:1px solid rgba(242,234,217,.4);font-weight:500}
   .curtain button.ghost:active{transform:none}
@@ -1314,7 +1319,7 @@ addEventListener("pointermove", e=>{
 });
 
 // "tilt" or "touch" — only offered on touch screens, and remembered
-const CONTROL_KEY = "ancientShores.control";
+const CONTROL_KEY = "ancient-shores_control";
 let control = "tilt";
 function load(key){ try { return localStorage.getItem(key); } catch(e){ return null; } }
 function save(key, v){ try { localStorage.setItem(key, v); } catch(e){} }
@@ -2584,7 +2589,7 @@ function finish(){
   // challenge takings stay out of the vault, or the loaned armoury would buy the campaign's
   let record = "";
   if (L.challenge){
-    const key = "ancientShores.best." + L.name;
+    const key = "ancient-shores_best_" + L.name;
     const best = Number(load(key)) || 0;
     if (banked > best) save(key, banked);
     record = banked > best ? "new best score<br>" : "best " + best + " gold<br>";
