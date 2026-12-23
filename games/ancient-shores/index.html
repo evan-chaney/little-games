@@ -79,9 +79,29 @@
   #chips button{pointer-events:auto;border:1px solid rgba(242,234,217,.35);
     background:rgba(13,26,31,.5);color:var(--paper);border-radius:999px;
     padding:.5rem .85rem;font:inherit;font-size:.7rem;cursor:pointer}
-  #recal{display:none}
-  #recal.on{display:block}
-  #levelPick{display:flex;flex-direction:column;gap:.7rem;align-items:center}
+  #recal,#controlChip,#fireBtn,#controlPick{display:none}
+  #recal.on,#controlChip.on{display:block}
+  /* the menu is taller than a tablet screen, so it scrolls; auto margins keep
+     it centred when it does fit */
+  #start{justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
+  #start>:first-child{margin-top:auto}
+  #start>:last-child{margin-bottom:auto}
+  #start>*{flex-shrink:0}
+  .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));
+    gap:.7rem;width:min(100%,34rem)}
+  .picks button{width:100%}
+  .curtain .picks button{padding:.75rem 1rem;font-size:.95rem}
+  .head{font-size:.75rem;letter-spacing:.14em;color:var(--brass)}
+  #controlPick.on{display:flex;gap:.6rem;align-items:center}
+  .curtain #controlPick button{padding:.55rem 1.3rem;font-size:.85rem}
+  #fireBtn{position:absolute;pointer-events:auto;touch-action:none;
+    right:max(1.2rem,env(safe-area-inset-right));
+    bottom:max(1.6rem,env(safe-area-inset-bottom));
+    width:96px;height:96px;border-radius:50%;border:2px solid var(--paper);
+    background:rgba(224,165,63,.85);color:#231603;font:inherit;font-weight:700;
+    letter-spacing:.08em;cursor:pointer}
+  #fireBtn.on{display:block}
+  #fireBtn:active{transform:scale(.94)}
   .curtain button.ghost{background:transparent;color:var(--paper);
     box-shadow:none;border:1px solid rgba(242,234,217,.4);font-weight:500}
   .curtain button.ghost:active{transform:none}
@@ -108,7 +128,14 @@
 <div class="curtain" id="start">
   <h1>Ancient Shores<span>stage 2 prototype</span></h1>
   <p id="blurb">Tilt to aim, tap to fire. Break the ruins, then let your convoy haul the gold home before the clock runs out.</p>
-  <div id="levelPick"></div>
+  <div id="controlPick">
+    <span class="head">AIM WITH</span>
+    <button data-control="tilt">Tilt</button>
+    <button data-control="touch">Touch</button>
+  </div>
+  <div id="levelPick" class="picks"></div>
+  <span class="head">CHALLENGES · everything unlocked</span>
+  <div id="challengePick" class="picks"></div>
   <p id="note"></p>
 </div>
 
@@ -148,7 +175,9 @@
     <button id="pause">Pause</button>
     <button id="mute">Sound on</button>
     <button id="recal">Recentre tilt</button>
+    <button id="controlChip">Aim: tilt</button>
   </div>
+  <button id="fireBtn">FIRE</button>
   <div class="panel">
     aim <b id="aimTxt">—</b> · range <b id="rangeTxt">—</b><br>
     loose gold <b id="looseTxt">0</b> · trucks <b id="truckTxt">3</b> · ships <b id="shipTxt">2</b><br>
@@ -244,7 +273,9 @@ const UPGRADES = [
 const tier = {reload:0, reach:0, blast:0, hulls:0, ammo:0, convoy:0, nuke:0, mirv:0};
 function up(key){
   const u = UPGRADES.find(x=>x.key===key);
-  return u.values[tier[key]];
+  // challenge levels lend the whole armoury without touching what you've bought
+  const L = LEVELS[levelIndex];
+  return u.values[L && L.challenge ? u.values.length - 1 : tier[key]];
 }
 let treasury = 0;          // gold carried between levels, spent in the shop
 
@@ -554,6 +585,96 @@ const LEVELS = [
       [  4, -172, "rubble", 0, 1.2], [-34, -160, "column", 0.2, 0.9]
     ],
     columns: {x:-24, z:-104, n:4, gap:11}
+  },
+
+  /* Challenge levels: the full armoury, and four or more rows of buildings.
+     Low in front, tall at the back, so the far rows stay visible. */
+  {
+    name: "The crowded port",
+    challenge: true,
+    time: 180, truckSlots: 3, shipSlots: 3,
+    theme: {},
+    structures: [
+      [-44,-112,  9, 9,  9, false], [-29,-112,  9,11,  9, true ], [-14,-113,  9, 8,  9, false],
+      [  1,-112, 10,10,  9, true ], [ 16,-113,  9, 8,  9, false], [ 30,-112,  9,11,  9, true ],
+      [ 44,-112,  9, 9,  9, false],
+      [-46,-129, 10,13, 14, false, "longhouse"], [-30,-128,  9,15,  9, true ],
+      [-14,-129, 11,12, 14, true,  "longhouse"], [  2,-128,  9,22,  9, false, "lighthouse"],
+      [ 17,-129, 11,12, 14, false, "longhouse"], [ 32,-128,  9,15,  9, false],
+      [ 47,-129, 10,13, 14, true,  "longhouse"],
+      [-48,-146,  9,16,  9, true ], [-32,-145, 10,18, 10, false, "tower"],
+      [-16,-146, 12,13, 10, false], [  1,-145, 12,14, 10, true ],
+      [ 17,-146, 12,13, 10, false], [ 33,-145, 10,18, 10, true,  "tower"],
+      [ 48,-146,  9,16,  9, false],
+      [-42,-163, 11,18, 11, false], [-21,-162, 14,16, 11, true ],
+      [  1,-163, 12,28, 12, false, "lighthouse"], [ 22,-162, 14,16, 11, false],
+      [ 43,-163, 11,18, 11, true ]
+    ],
+    rocks: [[-10,-176, 4], [12,-176, 4]],
+    columns: {x:-33, z:-102, n:7, gap:11}
+  },
+  {
+    name: "The iron citadel",
+    challenge: true,
+    time: 195, truckSlots: 3, shipSlots: 3,
+    theme: {sky:0x9fb0bb, sun:0xe8ecef, water:0x2a5f6b,
+            island:0x8a8f6d, islandTop:0x6f8a52, shore:0xc6c2a6,
+            rock:0x7f8a8e, stone:0xb9b2a4, trim:0x53616b},
+    structures: [
+      [-44,-111, 10,15, 10, true,  "tower"], [-29,-111, 14, 9,  5, false, "wall"],
+      [-14,-111, 10,15, 10, false, "tower"], [  1,-112, 14,12,  9, true,  "gate"],
+      [ 16,-111, 10,15, 10, false, "tower"], [ 31,-111, 14, 9,  5, false, "wall"],
+      [ 45,-111, 10,15, 10, true,  "tower"],
+      [-47,-128,  6, 9, 16, false, "wall"],  [-33,-127, 10,10, 10, false],
+      [-19,-128, 10,12, 10, true ],          [ -2,-127, 13,14, 11, true,  "gate"],
+      [ 16,-128, 10,12, 10, false],          [ 30,-127, 10,10, 10, true ],
+      [ 47,-128,  6, 9, 16, false, "wall"],
+      [-48,-145, 10,18, 10, false, "tower"], [-31,-144, 14,15, 12, false, "keep"],
+      [-15,-145,  9,11,  9, false],          [  1,-145, 16,19, 14, true,  "keep"],
+      [ 17,-145,  9,11,  9, false],          [ 32,-144, 14,15, 12, true,  "keep"],
+      [ 49,-145, 10,18, 10, false, "tower"],
+      [-44,-163, 11,22, 11, true,  "tower"], [-26,-162, 16,10,  6, false, "wall"],
+      [ -9,-163, 11,24, 11, false, "tower"], [  9,-163, 11,24, 11, false, "tower"],
+      [ 26,-162, 16,10,  6, false, "wall"],  [ 44,-163, 11,22, 11, true,  "tower"],
+      [-19,-173,  9,11,  8, false],          [  0,-174,  6,13,  8, true ],
+      [ 19,-173,  9,11,  8, false]
+    ],
+    rocks: [[-29,-173, 3.5], [29,-173, 3.5]],
+    columns: {x:-24, z:-101, n:5, gap:12}
+  },
+  {
+    name: "City of a thousand lamps",
+    challenge: true,
+    time: 210, truckSlots: 4, shipSlots: 3,
+    // the buried city again, with just enough light to plan a shot
+    theme: {sky:0x141d30, fogNear:100, fogFar:310, sun:0x7fa3c4, sunI:0.6,
+            hemiI:0.8, hemiSky:0x52688a, hemiGround:0x141b26,
+            water:0x0b2028, island:0x1b1f27, islandTop:0x252a33, shore:0x1d222a,
+            rock:0x2a2f38, stone:0x454c59, trim:0x1f242c, glow:0x2fe3d0,
+            vehicleLight:{color:0xffca6e, intensity:2.6, distance:70},
+            blastBoost:2.2},
+    structures: [
+      [-45,-111,  8,10,  8, false, "beacon"], [-31,-111,  9,12,  9, false],
+      [-16,-111,  8,10,  8, false, "beacon"], [ -5,-112,  7,14,  7, false, "obelisk"],
+      [  7,-112,  7,14,  7, false, "obelisk"],[ 18,-111,  8,10,  8, false, "beacon"],
+      [ 32,-111,  9,12,  9, false],           [ 45,-111,  8,10,  8, false, "beacon"],
+      [-47,-127, 10,18,  8, false, "monolith"], [-32,-127, 12,11, 11, false, "vault"],
+      [-17,-128,  9,13,  9, true ],           [  0,-127, 15,13, 12, false, "vault"],
+      [ 17,-128,  9,13,  9, true ],           [ 32,-127, 12,11, 11, false, "vault"],
+      [ 47,-127, 10,18,  8, false, "monolith"],
+      [-49,-144,  9,14,  9, false, "idol"],   [-35,-144, 10,21,  8, false, "monolith"],
+      [-20,-145, 12,13, 12, false, "vault"],  [ -7,-143,  9,19,  9, false, "obelisk"],
+      [  7,-143,  9,19,  9, false, "obelisk"],[ 20,-145, 12,13, 12, false, "vault"],
+      [ 35,-144, 10,21,  8, false, "monolith"],[ 49,-144,  9,14,  9, false, "idol"],
+      [-45,-161, 10,22,  8, false, "monolith"],[-29,-161, 12,14, 10, true ],
+      [-14,-162, 10,24,  8, false, "monolith"],[  3,-161, 16,27,  9, false, "portal"],
+      [ 22,-162, 10,24,  8, false, "monolith"],[ 36,-161, 12,14, 10, true ],
+      [ 50,-161,  9,16,  9, false, "beacon"],
+      [-29,-173,  9,12,  8, false, "idol"],   [-19,-174, 10,14,  8, false],
+      [ 19,-174, 10,14,  8, false],           [ 29,-173,  9,12,  8, false, "idol"]
+    ],
+    rocks: [[-23,-119, 2.2], [24,-119, 1.8]],
+    columns: {x:-24, z:-101, n:5, gap:12}
   }
 ];
 let levelIndex = 0;
@@ -963,6 +1084,22 @@ function makeStructure(shape, w, h, d, roofed){
   return g;
 }
 
+/* setFromObject boxes each part's box, which makes a roof turned 45° about 1.4x
+   too wide. Harmless with open ground around it, but not in a packed city, so
+   challenge levels measure the actual vertices. */
+function hitBox(m, box){
+  if (!LEVELS[levelIndex].challenge) return box.setFromObject(m);
+  const v = new THREE.Vector3();
+  box.makeEmpty();
+  m.updateMatrixWorld(true);
+  m.traverse(o=>{
+    if (!o.isMesh) return;
+    const at = o.geometry.attributes.position;
+    for (let i=0;i<at.count;i++) box.expandByPoint(v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+  });
+  return box;
+}
+
 function addTarget(x, z, w, h, d, roofed, shape, hpOverride){
   shape = shape || "block";
   const m = makeStructure(shape, w, h, d, roofed);
@@ -973,7 +1110,7 @@ function addTarget(x, z, w, h, d, roofed, shape, hpOverride){
   m.userData = {hp:hp, maxHp:hp, roofed:!!roofed, shape:shape, base:h, alive:true,
                 kind:"structure", bulk:w*h*d};
   m.updateMatrixWorld(true);
-  m.userData.box = new THREE.Box3().setFromObject(m);
+  m.userData.box = hitBox(m, new THREE.Box3());
   targets.push(m);
 }
 
@@ -1100,6 +1237,7 @@ function buildLevel(idx){
   banked = 0; spilled = 0; lost = 0; shots = 0;
   truckSlots = L.truckSlots + up("convoy");
   shipSlots  = L.shipSlots  + up("convoy");
+  startTrucks = truckSlots; startShips = shipSlots;
   hullSaves = up("hulls");
   nukesLeft  = up("nuke") ? 2 : 0;
   splitsLeft = up("mirv") ? 2 : 0;
@@ -1156,20 +1294,35 @@ scene.add(new THREE.Points(arcGeo, new THREE.PointsMaterial({
    AIM + INPUT
    ========================================================= */
 let yaw = 0, pitch = 26, yawTarget = 0, pitchTarget = 26;
-let mode = "mouse";          // "mouse" | "touch" | "tilt"
+let mode = "mouse";          // "mouse" | "touch" (drag) | "tilt" | "point" (touch aim)
 let tiltEvents = 0;          // how many orientation readings have actually landed
 let lastBeta = 0, lastGamma = 0;
 
-addEventListener("mousemove", e=>{
-  if (mode !== "mouse") return;
-  const nx = (e.clientX/innerWidth)*2 - 1, ny = (e.clientY/innerHeight)*2 - 1;
+/* Pointing: where the cursor or finger sits on screen is where the gun aims.
+   Missiles fly so flat that anything steeper than 26° overshoots the island, so
+   with them loaded the screen height is spent on the range that matters. */
+const ROCKET_PITCH_MAX = 26;
+function aimAt(cx, cy){
+  const nx = (cx/innerWidth)*2 - 1, ny = (cy/innerHeight)*2 - 1;
   yawTarget = clamp(-nx*T.yawLimit, -T.yawLimit, T.yawLimit);
-  pitchTarget = lerp(T.pitchMax, T.pitchMin, clamp((ny+1)/2, 0, 1));
+  pitchTarget = lerp(ROCKETS() ? ROCKET_PITCH_MAX : T.pitchMax, T.pitchMin,
+                     clamp((ny+1)/2, 0, 1));
+}
+// pointer events, not mousemove: a tap also emits fake mouse events
+addEventListener("pointermove", e=>{
+  if (e.pointerType === "mouse" && (mode === "mouse" || mode === "point")) aimAt(e.clientX, e.clientY);
 });
+
+// "tilt" or "touch" — only offered on touch screens, and remembered
+const CONTROL_KEY = "ancientShores.control";
+let control = "tilt";
+function load(key){ try { return localStorage.getItem(key); } catch(e){ return null; } }
+function save(key, v){ try { localStorage.setItem(key, v); } catch(e){} }
 
 let beta0 = null, gamma0 = null;
 function onOrient(e){
   if (e.beta === null || e.gamma === null) return;   // sensor present but silent
+  if (control === "touch") return;
   tiltEvents++;
   lastBeta = e.beta; lastGamma = e.gamma;
   mode = "tilt";
@@ -1186,32 +1339,52 @@ const DRAG_YAW = 0.16, DRAG_PITCH = 0.13;   // degrees of aim per pixel dragged
 let drag = null;
 function onDown(e){
   if (e.target && e.target.closest && e.target.closest("button")) return;
-  if (e.pointerType === "touch"){
-    drag = {x:e.clientX, y:e.clientY, moved:0, t:performance.now()};
+  if (control === "touch" && e.pointerType !== "mouse"){
+    if (!running || paused || drag) return;    // first finger owns the aim
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, moved:0, t:e.timeStamp};
+    aimAt(e.clientX, e.clientY);
+  } else if (e.pointerType === "touch"){
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, moved:0, t:e.timeStamp};
     if (mode === "mouse") mode = "touch";
   } else {
     fire();
   }
 }
 function onMove(e){
-  if (!drag || e.pointerType !== "touch") return;
+  if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   drag.x = e.clientX; drag.y = e.clientY;
   if (mode === "tilt") return;               // tilt wins when it is alive
+  if (mode === "point"){
+    if (running && !paused) aimAt(e.clientX, e.clientY);
+    return;
+  }
   yawTarget   = clamp(yawTarget   - dx*DRAG_YAW,   -T.yawLimit, T.yawLimit);
   pitchTarget = clamp(pitchTarget - dy*DRAG_PITCH, T.pitchMin,  T.pitchMax);
 }
+// skip the aim smoothing so the shot goes where you pointed, not where the
+// barrel had got to
+function snapFire(){
+  if (running && !paused){ yaw = yawTarget; pitch = pitchTarget; }
+  fire();
+}
 function onUp(e){
-  if (!drag) return;
-  const quick = performance.now() - drag.t < 400;
-  if (drag.moved < 12 && quick) fire();      // a tap is a shot; a drag is aiming
+  if (!drag || e.pointerId !== drag.id) return;
+  const quick = e.timeStamp - drag.t < 400;
+  if (drag.moved < 12 && quick){             // a tap is a shot; a drag is aiming
+    if (mode === "point") snapFire(); else fire();
+  }
   drag = null;
 }
 addEventListener("pointerdown", onDown);
 addEventListener("pointermove", onMove);
 addEventListener("pointerup", onUp);
-addEventListener("pointercancel", ()=>{ drag = null; });
+addEventListener("pointercancel", e=>{ if (drag && e.pointerId === drag.id) drag = null; });
+document.getElementById("fireBtn").addEventListener("pointerdown", e=>{
+  e.preventDefault();
+  snapFire();
+});
 
 function aimBasis(){
   const y = yaw*DEG, p = pitch*DEG;
@@ -1382,6 +1555,7 @@ function stepGold(g, dt){
 const vehicles = [];
 let truckSlots = T.truckSlots, shipSlots = T.shipSlots;
 let hullSaves = 0;
+let startTrucks = 0, startShips = 0;      // roster at level start, for the tally
 let truckTimer = 2, shipTimer = 4;
 
 /* ---------------------------------------------------------------
@@ -2012,7 +2186,7 @@ function damage(t, at, amount, quiet){
     // structures are base-anchored so they settle in place; rocks are centred
     if (t.userData.kind === "rock") t.position.y = t.userData.base*0.7*t.scale.y + 0.9;
     t.updateMatrixWorld(true);
-    t.userData.box.setFromObject(t);
+    hitBox(t, t.userData.box);
     if (!quiet) Sound.crack();
     burst(at, 0xf2ead9, 2.2);
   }
@@ -2350,7 +2524,7 @@ function frame(now){
   el("aimTxt").textContent = yaw.toFixed(0)+"° / "+pitch.toFixed(0)+"°";
   el("inputTxt").textContent = mode === "tilt"
     ? "tilt · " + tiltEvents + " reads · β" + lastBeta.toFixed(0) + " γ" + lastGamma.toFixed(0)
-    : (mode === "touch" ? "drag (no sensor data)" : "mouse");
+    : (mode === "point" ? "touch" : (mode === "touch" ? "drag (no sensor data)" : "mouse"));
   el("rangeTxt").textContent = Math.round(Math.hypot(
     pr.impact.x - cannonPivot.position.x, pr.impact.z - cannonPivot.position.z)) + " m";
 
@@ -2406,16 +2580,30 @@ function finish(){
   running = false;
   Sound.horn();
   el("hud").classList.remove("on");
-  treasury += banked;                 // this level's takings join the vault
+  const L = LEVELS[levelIndex];
+  // challenge takings stay out of the vault, or the loaned armoury would buy the campaign's
+  let record = "";
+  if (L.challenge){
+    const key = "ancientShores.best." + L.name;
+    const best = Number(load(key)) || 0;
+    if (banked > best) save(key, banked);
+    record = banked > best ? "new best score<br>" : "best " + best + " gold<br>";
+  } else treasury += banked;          // this level's takings join the vault
+  el("shopHead").style.display = L.challenge ? "none" : "";
+  el("shop").style.display = L.challenge ? "none" : "";
+  const buildings = targets.filter(t=>t.userData.kind === "structure");
+  const razed = buildings.filter(t=>!t.userData.alive).length;
   el("finalScore").textContent = banked;
-  el("endTitle").textContent = LEVELS[levelIndex].name + " — time up";
-  el("breakdown").innerHTML =
+  el("endTitle").textContent = L.name + " — time up";
+  el("breakdown").innerHTML = record +
+    razed + " of " + buildings.length + " buildings destroyed<br>" +
     shots + " shots fired<br>" +
     spilled + " gold still lying on the island<br>" +
     (lost > 0 ? lost + " gold lost to friendly fire<br>" : "") +
-    (LEVELS[levelIndex].truckSlots - truckSlots) + " trucks and " +
-    (LEVELS[levelIndex].shipSlots - shipSlots) + " ships wrecked";
-  const hasNext = levelIndex + 1 < LEVELS.length;
+    (startTrucks - truckSlots) + " trucks and " +
+    (startShips - shipSlots) + " ships wrecked";
+  const next = LEVELS[levelIndex+1];
+  const hasNext = !!next && !!next.challenge === !!L.challenge;
   el("next").style.display = hasNext ? "block" : "none";
   el("next").textContent = hasNext ? "On to " + LEVELS[levelIndex+1].name : "";
   el("again").textContent = hasNext ? "Replay this level" : "Run it again";
@@ -2438,6 +2626,7 @@ const needsPermission = hasOrientation &&
       typeof DeviceOrientationEvent.requestPermission === "function";
 const coarse = matchMedia("(pointer:coarse)").matches;
 const framed = (window.top !== window.self);
+const touchScreen = coarse || navigator.maxTouchPoints > 0;
 const secure = window.isSecureContext;
 
 // Sensors need a secure context, and a cross-origin iframe gets them only if the
@@ -2448,11 +2637,32 @@ function envNote(){
   return "Hold the phone comfortably before you tap — that pose becomes your centre.";
 }
 
-if (coarse){
-  note.textContent = envNote();
-} else {
+const TILT_BLURB = "Tilt to aim, tap to fire.";
+const TOUCH_BLURB = "Touch to aim, tap to fire — or drag to line up and press FIRE.";
+const GOAL = " Break the ruins, then let your convoy haul the gold home before the clock runs out.";
+if (!coarse){
   el("blurb").textContent = "Move the mouse to aim, click or press space to fire. Break the ruins, then let your convoy haul the gold home before the clock runs out.";
   note.textContent = "Open this on a phone over HTTPS to aim by tilting.";
+}
+
+// show the chosen control scheme everywhere it appears
+function showControl(){
+  const touch = control === "touch";
+  el("recal").classList.toggle("on", !touch && tiltAttached);
+  el("fireBtn").classList.toggle("on", touch);
+  el("controlChip").textContent = "Aim: " + control;
+  for (const b of el("controlPick").querySelectorAll("button"))
+    b.className = b.dataset.control === control ? "" : "ghost";
+  el("blurb").textContent = (touch ? TOUCH_BLURB : TILT_BLURB) + GOAL;
+  note.textContent = touch ? "" : envNote();
+}
+function setControl(c){
+  control = c;
+  save(CONTROL_KEY, c);
+  drag = null;
+  beta0 = null; gamma0 = null;          // the next tilt reading is the new centre
+  mode = c === "touch" ? "point" : "touch";
+  showControl();
 }
 
 let tiltAttached = false;
@@ -2462,19 +2672,18 @@ function attachTilt(){
   addEventListener("deviceorientation", onOrient);
   // Chrome on Android sometimes only delivers the absolute variant
   addEventListener("deviceorientationabsolute", onOrient);
-  el("recal").classList.add("on");
+  showControl();
   // if nothing arrives, tell the player rather than leaving them stuck
   setTimeout(()=>{
-    if (tiltEvents === 0){
+    if (tiltEvents === 0 && control === "tilt"){
       toast("no tilt data — drag to aim");
       el("recal").classList.remove("on");
     }
   }, 2000);
 }
 
-async function start(idx){
-  Sound.init();                       // must happen inside the tap gesture
-  loadModels();
+// iPadOS only grants sensor access from inside a tap, so call this from one
+async function enableTilt(){
   if (needsPermission && !tiltAttached){
     try {
       const res = await DeviceOrientationEvent.requestPermission();
@@ -2484,6 +2693,12 @@ async function start(idx){
   } else if (hasOrientation && coarse){
     attachTilt();
   }
+}
+
+async function start(idx){
+  Sound.init();                       // must happen inside the tap gesture
+  loadModels();
+  if (control === "tilt") await enableTilt();
   startEl.style.display = "none";
   el("end").style.display = "none";
   el("paused").style.display = "none";
@@ -2496,14 +2711,27 @@ async function start(idx){
 }
 
 // level picker on the start screen, so either layout can be tested directly
+let campaignNo = 0, challengeNo = 0;
 LEVELS.forEach((L, i)=>{
   const b = document.createElement("button");
-  b.textContent = (i+1) + ". " + L.name;
+  b.textContent = (L.challenge ? "C" + (++challengeNo) : ++campaignNo) + ". " + L.name;
   b.className = i === 0 ? "" : "ghost";
   b.addEventListener("click", ()=>start(i));
-  el("levelPick").appendChild(b);
+  el(L.challenge ? "challengePick" : "levelPick").appendChild(b);
 });
 
+if (touchScreen){
+  el("controlPick").classList.add("on");
+  el("controlChip").classList.add("on");
+  for (const b of el("controlPick").querySelectorAll("button"))
+    b.addEventListener("click", ()=>setControl(b.dataset.control));
+  el("controlChip").addEventListener("click", ()=>{
+    setControl(control === "tilt" ? "touch" : "tilt");
+    if (control === "tilt") enableTilt();
+  });
+  if (load(CONTROL_KEY) === "touch"){ control = "touch"; mode = "point"; }
+  showControl();
+}
 el("next").addEventListener("click", ()=>start(Math.min(levelIndex+1, LEVELS.length-1)));
 el("again").addEventListener("click", ()=>start(levelIndex));
 function setPaused(on){
